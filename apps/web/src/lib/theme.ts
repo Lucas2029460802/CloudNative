@@ -8,6 +8,9 @@ function applyTheme() {
   const freeze = document.head.appendChild(document.createElement("style"))
   freeze.textContent = "*,*::before,*::after{transition:none!important}"
   document.documentElement.classList.toggle("dark", dark)
+  document.querySelector<HTMLMetaElement>(
+    'meta[name="color-scheme"]'
+  )!.content = theme === "dark" || theme === "light" ? theme : "light dark"
   requestAnimationFrame(() => requestAnimationFrame(() => freeze.remove()))
 }
 

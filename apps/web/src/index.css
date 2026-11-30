@@ -140,6 +140,14 @@
     @apply font-sans;
     -webkit-text-size-adjust: 100%;
     scroll-padding-block: 1.5rem 7rem;
+    /* Native controls (date pickers, scrollbars) follow the theme set in lib/theme.ts. */
+    color-scheme: light dark;
+    &:has(> head > meta[name="color-scheme"][content="dark"]) {
+      color-scheme: dark;
+    }
+    &:has(> head > meta[name="color-scheme"][content="light"]) {
+      color-scheme: light;
+    }
   }
   body {
     @apply bg-background text-foreground antialiased;
