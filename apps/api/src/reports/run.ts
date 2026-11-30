@@ -2,6 +2,7 @@ import { tz } from "@date-fns/tz"
 import type { Report, VenueUtilisation } from "@venue/contracts"
 import { addDays, format } from "date-fns"
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm"
+import postgres from "postgres"
 
 import type { Database } from "../db/client"
 import { reports, reservations, venues } from "../db/schema"
@@ -186,6 +187,18 @@ export async function runScheduledReport(
           : sql`${reports.jobName} is distinct from ${jobName}`,
     })
     .returning()
+    .catch((error) => {
+      // ON CONFLICT only arbitrates the period index. A concurrent run of the
+      // same Job can insert first and trip the Job name index instead; its row
+      // is read below.
+      if (
+        error instanceof Error &&
+        error.cause instanceof postgres.PostgresError &&
+        error.cause.constraint_name === "reports_job_name_unique"
+      )
+        return []
+      throw error
+    })
   const existing =
     row ??
     (

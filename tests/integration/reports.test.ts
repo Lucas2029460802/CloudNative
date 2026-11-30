@@ -219,19 +219,24 @@ describe("inline reports", () => {
   })
 
   it("serialises concurrent scheduled upserts for the same period", async () => {
-    const options = {
-      now,
-      timeZone: TIME_ZONE,
-      days: 7,
-      jobName: "scheduled-concurrent",
+    // Repeat so that both runs sometimes insert at the same moment and also
+    // collide on the Job name index, not only on the period index.
+    for (let round = 0; round < 20; round++) {
+      await api.db.delete(reports)
+      const options = {
+        now,
+        timeZone: TIME_ZONE,
+        days: 7,
+        jobName: `scheduled-concurrent-${round}`,
+      }
+      const runs = await Promise.all([
+        runScheduledReport(api.db, options),
+        runScheduledReport(api.db, options),
+      ])
+      expect(runs[0]!.id).toBe(runs[1]!.id)
+      expect(runs[0]!.finishedAt).toEqual(runs[1]!.finishedAt)
+      expect(await api.db.$count(reports)).toBe(1)
     }
-    const runs = await Promise.all([
-      runScheduledReport(api.db, options),
-      runScheduledReport(api.db, options),
-    ])
-    expect(runs[0]!.id).toBe(runs[1]!.id)
-    expect(runs[0]!.finishedAt).toEqual(runs[1]!.finishedAt)
-    expect(await api.db.$count(reports)).toBe(1)
   })
 
   it("records a sanitised SQL failure inside the locked transaction", async () => {
