@@ -29,6 +29,9 @@ The browser only talks to the frontend origin, so no CORS setup is needed and th
 
 On Kubernetes, `web` and `api` are Deployments, `postgres` is a StatefulSet with a PVC, `venue-report` is a CronJob, and `fluent-bit` is a DaemonSet, all in the `venue-booking` namespace. [deploy/k8s/README.md](deploy/k8s/README.md) has the architecture diagram and what each manifest is for.
 
+<!-- Source: docs/report-assets/diagrams/lab2-architecture.en.mmd; re-render with `bun run diagrams` -->
+<img src="docs/report-assets/diagrams/lab2-architecture.en.png" width="800" alt="Kubernetes architecture in namespace venue-booking: Service web (NodePort) to Deployment web, /api/* to Service api and Deployment api, SQL to the postgres StatefulSet through a headless Service; the CronJob creates scheduled report Jobs, the API asks kube-apiserver over HTTPS to create manual report Jobs, and the fluent-bit DaemonSet reads /var/log/containers">
+
 The same component goes by different names in different places:
 
 | Component  | Source     | Compose service | Kubernetes resources | Image                    |

@@ -45,6 +45,9 @@ docker compose up --build -d
 
 在 Kubernetes 上，`web` 和 `api` 是 Deployment，`postgres` 是带 PVC 的 StatefulSet，`venue-report` 是 CronJob，`fluent-bit` 是 DaemonSet，全部位于 `venue-booking` 命名空间。架构图和各清单文件的用途见 [deploy/k8s/README.md](deploy/k8s/README.md)。
 
+<!-- 源文件：docs/report-assets/diagrams/lab2-architecture.mmd，用 `bun run diagrams` 重新渲染 -->
+<img src="docs/report-assets/diagrams/lab2-architecture.png" width="800" alt="命名空间 venue-booking 中的 Kubernetes 架构：Service web（NodePort）到 Deployment web，/api/* 经 Service api 到 Deployment api，api 经 Headless Service 用 SQL 访问 StatefulSet postgres；CronJob 按时创建报表 Job，API 经 HTTPS 请求 kube-apiserver 创建手动报表 Job，DaemonSet fluent-bit 读取 /var/log/containers">
+
 同一组件在不同位置的名称：
 
 | 组件       | 源码       | Docker Compose 服务 | Kubernetes 资源 | 镜像                     |
