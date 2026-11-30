@@ -1,25 +1,38 @@
 version: 2
 
-# Weekly version updates. Dependabot waits 3 days after a release before
-# proposing it (its default cooldown).
+# Weekly version updates. Each entry waits 7 days after a release before
+# proposing it, like minimumReleaseAge in bunfig.toml. Security updates still
+# open at once.
 updates:
   # The root package.json and bun.lock cover all workspaces.
   - package-ecosystem: bun
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
+    # Only packages released together share a pull request. A catch-all group
+    # opens once any member is past the cooldown and pulls in members that are not.
     groups:
-      minor-and-patch:
-        patterns: ["*"]
+      orpc:
+        patterns: ["@orpc/*"]
+        update-types: [minor, patch]
+      tanstack:
+        patterns: ["@tanstack/*"]
+        update-types: [minor, patch]
+      react:
+        patterns: [react, react-dom, "@types/react", "@types/react-dom"]
+        update-types: [minor, patch]
+      oxc:
+        patterns: [oxlint, oxfmt]
         update-types: [minor, patch]
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
-    groups:
-      github-actions:
-        patterns: ["*"]
+    cooldown:
+      default-days: 7
 
   # Base images of the API and frontend.
   - package-ecosystem: docker
@@ -28,6 +41,8 @@ updates:
       - /deploy/web
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       # One pull request per image, e.g. oven/bun in both Dockerfiles.
       base-images:
@@ -38,6 +53,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     ignore:
       # A new major version cannot read the existing data volume without pg_upgrade.
       - dependency-name: postgres

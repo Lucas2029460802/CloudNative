@@ -1,0 +1,5 @@
+[install]
+# Only resolve package versions published at least 7 days ago (604800 seconds), so a
+# malicious release is usually found and removed before it can be installed here.
+# Installs from bun.lock (--frozen-lockfile) are not affected.
+minimumReleaseAge = 604800
