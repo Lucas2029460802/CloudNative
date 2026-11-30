@@ -15,7 +15,7 @@ requires = ["uv_build>=0.13.5,<0.14.0"]
 build-backend = "uv_build"
 
 [dependency-groups]
-dev = ["mypy>=2.4.1", "ruff>=0.17.5"]
+dev = ["mypy>=2.4.1", "pytest>=9.2.0", "ruff>=0.17.5"]
 
 [tool.ruff]
 line-length = 100
@@ -28,6 +28,11 @@ ignore = [
   "COM812", # conflicts with the formatter
   "CPY001", # no per-file copyright headers in this repo
 ]
+
+[tool.ruff.lint.per-file-ignores]
+# Chinese text needs full-width punctuation such as （ and ）
+"src/md_to_pdf/markdown.py" = ["RUF001", "RUF002"]
+"tests/**" = ["RUF001", "S101", "INP001"]
 
 [tool.mypy]
 strict = true
