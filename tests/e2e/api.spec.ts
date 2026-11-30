@@ -50,4 +50,62 @@ test.describe("API through the frontend proxy", () => {
     expect(deepLink.status()).toBe(200)
     expect(await deepLink.text()).toContain('<div id="root">')
   })
+
+  // On Kubernetes these requests can spread over several api replicas.
+  test("accepts exactly one of many simultaneous bookings for a slot", async ({
+    request,
+  }) => {
+    const runId = Date.now().toString(36)
+    const venue = await request.post("/api/venues", {
+      data: {
+        name: `E2E Race ${runId}`,
+        location: "Test Building, 2F",
+        capacity: 10,
+        openTime: "08:00",
+        closeTime: "22:00",
+      },
+    })
+    expect(venue.ok(), await venue.text()).toBeTruthy()
+    const { id: venueId } = (await venue.json()) as { id: number }
+    const date = new Date(
+      Date.now() + 30 * 24 * 60 * 60 * 1000
+    ).toLocaleDateString("en-CA", { timeZone: "Asia/Shanghai" })
+
+    const responses = await Promise.all(
+      Array.from({ length: 12 }, (_, index) =>
+        request.post("/api/reservations", {
+          data: {
+            venueId,
+            bookerName: `Racer ${index}`,
+            attendeeCount: 2,
+            purpose: "Race check",
+            date,
+            startTime: "10:00",
+            endTime: "11:00",
+          },
+        })
+      )
+    )
+    const statuses = responses.map((response) => response.status())
+    expect(statuses.filter((status) => status === 201)).toHaveLength(1)
+    expect(statuses.filter((status) => status === 409)).toHaveLength(11)
+
+    const winner = (await responses[statuses.indexOf(201)]!.json()) as {
+      id: number
+    }
+    for (const response of responses.filter((r) => r.status() === 409))
+      expect(await response.json()).toMatchObject({
+        code: "RESERVATION_CONFLICT",
+        data: {
+          conflicts: [{ id: winner.id, startTime: "10:00", endTime: "11:00" }],
+        },
+      })
+
+    const stored = await request.get(
+      `/api/reservations?venueId=${venueId}&date=${date}&status=confirmed`
+    )
+    expect(await stored.json()).toMatchObject([
+      { id: winner.id, date, startTime: "10:00", endTime: "11:00" },
+    ])
+  })
 })
