@@ -25,7 +25,7 @@ jobs:
       # Bun runs the tools' bin scripts (vitest, tsc, knip, ...) with Node.js.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24
+          node-version: 26
       - run: bun install --frozen-lockfile
       # knip also checks the presentation project, which has its own lockfile.
       - run: bun install --frozen-lockfile --cwd docs/presentation
@@ -44,7 +44,7 @@ jobs:
           bun-version: 1.4.5
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24
+          node-version: 26
       - run: bun install --frozen-lockfile
       # Unit and integration tests; the integration setup starts a throwaway
       # PostgreSQL container with the Docker CLI.
@@ -60,7 +60,7 @@ jobs:
           bun-version: 1.4.5
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24
+          node-version: 26
       - run: bun install --frozen-lockfile
       - run: bun run build
       - name: Upload the frontend build
@@ -83,7 +83,7 @@ jobs:
           bun-version: 1.4.5
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24
+          node-version: 26
       - run: bun install --frozen-lockfile
       - name: Start the stack
         run: |
@@ -125,7 +125,7 @@ jobs:
           bun-version: 1.4.5
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24
+          node-version: 26
       - run: bun install --frozen-lockfile
       - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
         with:
@@ -203,7 +203,7 @@ jobs:
       # The Slidev CLI runs on Node.js.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24
+          node-version: 26
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
       - run: bun run build:single
