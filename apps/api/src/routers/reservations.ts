@@ -114,7 +114,11 @@ export const reservationsRouter = {
     return reservation
   }),
 
-  create: os.reservations.create.handler(async ({ input, context, errors }) => {
+  create: os.reservations.create.handler(async function create(
+    options,
+    retried = false
+  ) {
+    const { input, context, errors } = options
     const { db } = context
     try {
       return await db.transaction(async (tx) => {
@@ -167,6 +171,8 @@ export const reservationsRouter = {
         throw error
       }
       const conflicts = await findConflicts(db, input)
+      // A cancellation freed the slot after the insert failed, so book it again (once).
+      if (conflicts.length === 0 && !retried) return create(options, true)
       throw errors.RESERVATION_CONFLICT({
         message: `The requested time overlaps ${conflicts.length} existing reservation(s)`,
         data: { conflicts },

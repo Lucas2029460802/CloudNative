@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import { reservations } from "../../apps/api/src/db/schema"
 import { reservationInput, TODAY, TOMORROW, setupTestApi } from "./helpers"
@@ -231,6 +231,35 @@ describe("concurrent reservations", () => {
         expect(a.startTime < b.endTime && b.startTime < a.endTime).toBe(false)
       }
     }
+  })
+
+  it("books a slot that a cancellation frees after the insert failed", async () => {
+    const existing = await book()
+    let cancelled: ReturnType<typeof api.post> | undefined
+    // The conflict lookup is the only db.select in a booking (the rest runs in the
+    // transaction). Commit the cancellation just before it runs: the gap this test pins.
+    const select = api.db.select.bind(api.db)
+    vi.spyOn(api.db, "select").mockImplementationOnce(((fields) => {
+      const builder = select(fields)
+      const from = builder.from.bind(builder)
+      builder.from = ((table) => {
+        const query = from(table)
+        const execute = query.execute.bind(query)
+        cancelled = api.post(`/reservations/${existing.body.id}/cancel`)
+        query.execute = (() =>
+          cancelled!.then(() => execute())) as typeof query.execute
+        return query
+      }) as typeof builder.from
+      return builder
+    }) as typeof api.db.select)
+
+    const rebooked = await book({ bookerName: "Grace Hopper" })
+    expect((await cancelled)?.body.status).toBe("cancelled")
+    expect(rebooked.status).toBe(201)
+    expect(rebooked.body).toMatchObject({
+      bookerName: "Grace Hopper",
+      status: "confirmed",
+    })
   })
 })
 
