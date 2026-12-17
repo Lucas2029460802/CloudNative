@@ -6,60 +6,60 @@ config:
 %% Icons: ":k8s-<name>:" and ":si-<slug>:" tokens (credits in icons/CREDITS.md).
 %% subgraph titles: left
 flowchart TB
-  logs[(":k8s-vol: 节点目录<br/>/var/log/containers")]
-  browser([":si-googlechrome: 用户浏览器<br/>Windows 宿主机"])
+  logs[(":k8s-vol: 节点目录<br/>本机保存容器输出文件的文件夹")]
+  browser([":si-googlechrome: 用户浏览器<br/>用户在这里打开场地预约网站"])
 
-  subgraph nsload[":k8s-ns: 命名空间 venue-load"]
-    load[":k8s-job: :si-k6: Job venue-load<br/>k6 压测（9 个 VU）"]
+  subgraph nsload[":k8s-ns: 负载测试程序（命名空间 venue-load）"]
+    load[":k8s-job: :si-k6: Job venue-load<br/>模拟 9 位用户发 8 分钟测试请求"]
   end
 
-  subgraph ns[":k8s-ns: 命名空间 venue-booking"]
-    fb[":k8s-ds: :si-fluentbit: DaemonSet fluent-bit<br/>每节点 1 Pod → stdout"]
-    web[":k8s-svc: Service web (NodePort)<br/>→ :k8s-deploy: Deployment web ×2<br/>:si-nginx: nginx :8080，:si-react: React SPA"]
-    cfg[":k8s-cm: ConfigMap app-config<br/>:k8s-secret: Secret postgres-credentials"]
-    apisvc{{":k8s-svc: Service api<br/>ClusterIP :3000 / metrics :9464"}}
-    api[":k8s-deploy: :si-nodedotjs: Deployment api ×3<br/>Node.js :3000 业务接口 · :9464 /metrics<br/>:si-opentelemetry: OTel 导出 · :k8s-sa: ServiceAccount api"]
-    cron[":k8s-cronjob: CronJob venue-report<br/>每 2 分钟，Forbid"]
-    rjob[":k8s-job: 报告任务 Job（定时 / 手动）<br/>场地利用率报告"]
-    pg[(":k8s-sts: :si-postgresql: StatefulSet postgres ×1（postgres-0）<br/>:k8s-svc: Headless Service :5432<br/>:k8s-pvc: PVC data-postgres-0（1Gi, standard）")]
+  subgraph ns[":k8s-ns: 场地预约系统（命名空间 venue-booking）"]
+    fb[":k8s-ds: :si-fluentbit: DaemonSet fluent-bit<br/>每台机器 1 份，读取并收集容器日志"]
+    web[":k8s-svc: Service web → :k8s-deploy: Deployment web ×2<br/>:si-nginx: :si-react: 提供网页并转发请求，共运行 2 份"]
+    cfg[":k8s-cm: ConfigMap app-config + :k8s-secret: Secret<br/>后端启动时读取的配置和数据库密码"]
+    apisvc{{":k8s-svc: Service api<br/>固定入口地址，把请求分给 3 份后端"}}
+    api[":k8s-deploy: :si-nodedotjs: Deployment api ×3 :si-opentelemetry:<br/>处理预约和报告，同时提供运行数据<br/>:3000 业务接口 · :9464 /metrics"]
+    cron[":k8s-cronjob: CronJob venue-report<br/>每 2 分钟启动报告任务，不会重叠"]
+    rjob[":k8s-job: 报告任务 Job<br/>统计各场地利用率并保存报告"]
+    pg[(":k8s-sts: :si-postgresql: StatefulSet postgres ×1<br/>数据库，重启后数据不会丢失<br/>:k8s-pvc: PVC data-postgres-0（1Gi, standard）")]
   end
 
-  subgraph mon[":k8s-ns: 命名空间 monitoring（:si-helm: Helm release: kps）"]
-    sm[":k8s-crd: ServiceMonitor api<br/>选择 metrics 端口"]
-    ksm[":si-kubernetes: kube-state-metrics<br/>对象状态：Deploy / STS / DS / Pod / Job / CronJob"]
-    nodeexp[":si-prometheus: node-exporter<br/>节点主机指标"]
-    rule[":k8s-crd: PrometheusRule venue-booking<br/>5 条告警规则"]
-    prom[(":si-prometheus: Prometheus<br/>抓取 15 s，保留 24 h<br/>Alerts 页查看告警（未启用 Alertmanager）")]
-    dashcm[":k8s-cm: ConfigMap venue-booking-dashboard<br/>12 面板（Foundation SDK 生成）"]
-    graf[":si-grafana: Grafana<br/>sidecar 自动加载 Dashboard"]
+  subgraph mon[":k8s-ns: 系统监控工具（命名空间 monitoring，:si-helm: Helm release kps）"]
+    sm[":k8s-crd: ServiceMonitor api<br/>告诉监控该去哪些地址采集后端数据"]
+    ksm[":si-kubernetes: kube-state-metrics<br/>汇报各程序跑了几份以及任务是否成功"]
+    nodeexp[":si-prometheus: node-exporter<br/>汇报本机的 CPU、内存和磁盘情况"]
+    rule[":k8s-crd: PrometheusRule venue-booking<br/>5 条告警：服务异常、报错或任务失败"]
+    prom[(":si-prometheus: Prometheus<br/>每 15 秒采集数据，保存并检查告警<br/>数据保留 24 h")]
+    dashcm[":k8s-cm: ConfigMap venue-booking-dashboard<br/>代码生成的看板布局，包含 12 张图"]
+    graf[":si-grafana: Grafana<br/>加载看板布局，把监控数据画成图表"]
   end
 
 
-  access([":k8s-user: 宿主机监控访问<br/>kubectl port-forward"])
-  subgraph node[":k8s-node: minikube 节点"]
-    kubelet[":si-kubernetes: kubelet / cAdvisor<br/>容器 CPU、内存指标"]
+  access([":k8s-user: 宿主机监控访问<br/>团队成员在这里打开看板和告警页面"])
+  subgraph node[":k8s-node: 运行系统的机器（minikube 节点）"]
+    kubelet[":si-kubernetes: kubelet / cAdvisor<br/>本机代理，汇报容器的 CPU 和内存"]
   end
 
   logs -->|只读 hostPath| fb
-  browser -->|minikube service 隧道| web
-  web -->|"/api/* 反向代理"| apisvc
+  browser -->|"① 用户打开预约网站"| web
+  web -->|"② 网页转发数据请求"| apisvc
   load -->|HTTP 压测请求| apisvc
-  apisvc --> api
+  apisvc -->|"③ 入口把请求分给后端"| api
   cfg -.->|环境变量注入| api
   cron -->|定时创建| rjob
   api -->|"HTTPS → kube-apiserver<br/>创建手动 Job（RBAC: report-launcher）"| rjob
-  api -->|SQL 读写| pg
+  api -->|"④ 后端读写预约数据"| pg
   rjob -->|SQL 写入| pg
   sm -.->|匹配 metrics :9464| apisvc
   sm -.->|经 Operator 生成抓取配置| prom
   rule -.->|经 Operator 加载告警规则| prom
-  api ==>|拉取 :9464 /metrics| prom
+  api ==>|"⑤ 监控采集后端数据"| prom
   kubelet ==>|拉取容器指标| prom
   ksm ==>|拉取对象状态| prom
   nodeexp ==>|拉取节点指标| prom
-  prom ==>|PromQL 查询结果| graf
+  prom ==>|"⑥ 看板读取监控数据"| graf
   dashcm -.->|sidecar 自动加载| graf
-  graf ==>|Dashboard 视图| access
+  graf ==>|"⑦ 团队成员查看看板"| access
   prom -->|Alerts 页面| access
 
 

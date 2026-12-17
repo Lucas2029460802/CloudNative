@@ -6,60 +6,60 @@ config:
 %% Icons: ":k8s-<name>:" and ":si-<slug>:" tokens (credits in icons/CREDITS.md).
 %% subgraph titles: left
 flowchart TB
-  logs[(":k8s-vol: node directory<br/>/var/log/containers")]
-  browser([":si-googlechrome: Browser<br/>Windows host"])
+  logs[(":k8s-vol: node directory<br/>Folder that saves container output files")]
+  browser([":si-googlechrome: Browser<br/>Where users open the booking website"])
 
-  subgraph nsload[":k8s-ns: namespace venue-load"]
-    load[":k8s-job: :si-k6: Job venue-load<br/>k6 load test (9 VUs)"]
+  subgraph nsload[":k8s-ns: Load-test program (namespace venue-load)"]
+    load[":k8s-job: :si-k6: Job venue-load<br/>Tests load with 9 simulated users for 8 min"]
   end
 
-  subgraph ns[":k8s-ns: namespace venue-booking"]
-    fb[":k8s-ds: :si-fluentbit: DaemonSet fluent-bit<br/>one Pod per node → stdout"]
-    web[":k8s-svc: Service web (NodePort)<br/>→ :k8s-deploy: Deployment web ×2<br/>:si-nginx: nginx :8080, :si-react: React SPA"]
-    cfg[":k8s-cm: ConfigMap app-config<br/>:k8s-secret: Secret postgres-credentials"]
-    apisvc{{":k8s-svc: Service api<br/>ClusterIP :3000 / metrics :9464"}}
-    api[":k8s-deploy: :si-nodedotjs: Deployment api ×3<br/>Node.js :3000 API · :9464 /metrics<br/>:si-opentelemetry: OTel export · :k8s-sa: ServiceAccount api"]
-    cron[":k8s-cronjob: CronJob venue-report<br/>every 2 min, Forbid"]
-    rjob[":k8s-job: Report Job (scheduled / manual)<br/>venue utilization report"]
-    pg[(":k8s-sts: :si-postgresql: StatefulSet postgres ×1 (postgres-0)<br/>:k8s-svc: Headless Service :5432<br/>:k8s-pvc: PVC data-postgres-0 (1Gi, standard)")]
+  subgraph ns[":k8s-ns: Venue booking system (namespace venue-booking)"]
+    fb[":k8s-ds: :si-fluentbit: DaemonSet fluent-bit<br/>Runs one copy per machine to collect logs"]
+    web[":k8s-svc: Service web → :k8s-deploy: Deployment web ×2<br/>:si-nginx: :si-react: 2 copies send pages and forward requests"]
+    cfg[":k8s-cm: ConfigMap app-config + :k8s-secret: Secret<br/>Gives settings and database password to API"]
+    apisvc{{":k8s-svc: Service api<br/>One address spreading requests to 3 backends"}}
+    api[":k8s-deploy: :si-nodedotjs: Deployment api ×3 :si-opentelemetry:<br/>3 backends for bookings, reports, and stats<br/>:3000 API · :9464 /metrics"]
+    cron[":k8s-cronjob: CronJob venue-report<br/>Starts a report every 2 min without overlap"]
+    rjob[":k8s-job: Report Job<br/>Calculates venue usage and saves the report"]
+    pg[(":k8s-sts: :si-postgresql: StatefulSet postgres ×1<br/>Database that keeps data across restarts<br/>:k8s-pvc: PVC data-postgres-0 (1Gi, standard)")]
   end
 
-  subgraph mon[":k8s-ns: namespace monitoring (:si-helm: Helm release: kps)"]
-    sm[":k8s-crd: ServiceMonitor api<br/>selects the metrics port"]
-    ksm[":si-kubernetes: kube-state-metrics<br/>object state: Deploy / STS / DS / Pod / Job / CronJob"]
-    nodeexp[":si-prometheus: node-exporter<br/>node host metrics"]
-    rule[":k8s-crd: PrometheusRule venue-booking<br/>5 alert rules"]
-    prom[(":si-prometheus: Prometheus<br/>scrape 15 s, retain 24 h<br/>alerts viewed on the Alerts page (no Alertmanager)")]
-    dashcm[":k8s-cm: ConfigMap venue-booking-dashboard<br/>12 panels (generated with Foundation SDK)"]
-    graf[":si-grafana: Grafana<br/>sidecar auto-loads the dashboard"]
+  subgraph mon[":k8s-ns: Monitoring tools (namespace monitoring, :si-helm: Helm release kps)"]
+    sm[":k8s-crd: ServiceMonitor api<br/>Tells Prometheus where to collect API stats"]
+    ksm[":si-kubernetes: kube-state-metrics<br/>Reports running copies and task status"]
+    nodeexp[":si-prometheus: node-exporter<br/>Reports the machine's CPU, memory, and disk"]
+    rule[":k8s-crd: PrometheusRule venue-booking<br/>5 alert rules: outages, errors, and failures"]
+    prom[(":si-prometheus: Prometheus<br/>Collects every 15 s, keeps 24 h, and alerts")]
+    dashcm[":k8s-cm: ConfigMap venue-booking-dashboard<br/>Dashboard layout (12 charts) built from code"]
+    graf[":si-grafana: Grafana<br/>Loads the layout and draws Prometheus charts"]
   end
 
 
-  access([":k8s-user: host monitoring access<br/>kubectl port-forward"])
-  subgraph node[":k8s-node: minikube node"]
-    kubelet[":si-kubernetes: kubelet / cAdvisor<br/>container CPU and memory metrics"]
+  access([":k8s-user: host monitoring access<br/>Where the team opens Grafana and Prometheus"])
+  subgraph node[":k8s-node: One machine runs it all (minikube node)"]
+    kubelet[":si-kubernetes: kubelet / cAdvisor<br/>Reports each container's CPU and memory use"]
   end
 
   logs -->|read-only hostPath| fb
-  browser -->|minikube service tunnel| web
-  web -->|"/api/* reverse proxy"| apisvc
+  browser -->|"① User opens booking site"| web
+  web -->|"② Website forwards requests"| apisvc
   load -->|HTTP load requests| apisvc
-  apisvc --> api
+  apisvc -->|"③ Address spreads requests"| api
   cfg -.->|environment injection| api
   cron -->|created on schedule| rjob
   api -->|"HTTPS → kube-apiserver<br/>creates manual Job (RBAC: report-launcher)"| rjob
-  api -->|SQL read and write| pg
+  api -->|"④ API reads and saves data"| pg
   rjob -->|SQL write| pg
   sm -.->|matches metrics :9464| apisvc
   sm -.->|scrape config via Operator| prom
   rule -.->|alert rules via Operator| prom
-  api ==>|pull :9464 /metrics| prom
+  api ==>|"⑤ Prometheus collects stats"| prom
   kubelet ==>|pull container metrics| prom
   ksm ==>|pull object state| prom
   nodeexp ==>|pull node metrics| prom
-  prom ==>|PromQL query results| graf
+  prom ==>|"⑥ Grafana reads the stats"| graf
   dashcm -.->|sidecar auto-load| graf
-  graf ==>|dashboard view| access
+  graf ==>|"⑦ Team views dashboards"| access
   prom -->|Alerts page| access
 
 
