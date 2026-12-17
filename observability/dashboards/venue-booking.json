@@ -34,10 +34,10 @@
       "repeatDirection": "h",
       "options": {
         "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
+          "displayMode": "table",
+          "placement": "right",
           "showLegend": true,
-          "calcs": ["lastNotNull", "max"]
+          "calcs": ["mean", "max"]
         },
         "tooltip": {
           "mode": "multi",
@@ -69,7 +69,7 @@
       },
       "interval": "15s",
       "gridPos": {
-        "h": 8,
+        "h": 10,
         "w": 12,
         "x": 0,
         "y": 1
@@ -80,72 +80,6 @@
           "legendFormat": "{{pod}}"
         }
       ]
-    },
-    {
-      "type": "timeseries",
-      "transparent": false,
-      "repeatDirection": "h",
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true,
-          "calcs": ["lastNotNull", "max"]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "asc"
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 2,
-            "fillOpacity": 8,
-            "gradientMode": "none",
-            "showPoints": "never",
-            "spanNulls": false
-          },
-          "unit": "reqps",
-          "color": {
-            "mode": "palette-classic-by-name"
-          }
-        },
-        "overrides": []
-      },
-      "id": 3,
-      "title": "Responses by status",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "interval": "15s",
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 1
-      },
-      "targets": [
-        {
-          "expr": "sum by(http_response_status_code)(rate(http_server_request_duration_count{namespace=\"venue-booking\",service=\"api\"}[$__rate_interval]))",
-          "legendFormat": "{{http_response_status_code}}"
-        }
-      ]
-    },
-    {
-      "type": "row",
-      "collapsed": false,
-      "id": 4,
-      "panels": [],
-      "title": "Errors & latency",
-      "gridPos": {
-        "x": 0,
-        "y": 9,
-        "h": 1,
-        "w": 24
-      }
     },
     {
       "type": "timeseries",
@@ -171,30 +105,29 @@
             "fillOpacity": 8,
             "gradientMode": "none",
             "showPoints": "never",
-            "spanNulls": false,
-            "thresholdsStyle": {
-              "mode": "dashed"
-            }
+            "spanNulls": false
           },
-          "unit": "percentunit",
+          "unit": "reqps",
           "color": {
             "mode": "palette-classic-by-name"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "value": null,
-                "color": "transparent"
-              },
-              {
-                "value": 0.05,
-                "color": "red"
-              }
-            ]
           }
         },
         "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "2xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#2E9E6B"
+                }
+              }
+            ]
+          },
           {
             "matcher": {
               "id": "byName",
@@ -206,6 +139,21 @@
                 "value": {
                   "mode": "fixed",
                   "fixedColor": "#E69F00"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Other 4xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#E8742A"
                 }
               }
             ]
@@ -227,6 +175,167 @@
           }
         ]
       },
+      "id": 3,
+      "title": "Responses by status",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "interval": "15s",
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 12,
+        "y": 1
+      },
+      "targets": [
+        {
+          "expr": "(sum(rate(http_server_request_duration_count{namespace=\"venue-booking\",service=\"api\",http_response_status_code=~\"2..\"}[$__rate_interval])) or vector(0))",
+          "legendFormat": "2xx"
+        },
+        {
+          "expr": "(sum(rate(http_server_request_duration_count{namespace=\"venue-booking\",service=\"api\",http_response_status_code=\"409\"}[$__rate_interval])) or vector(0))",
+          "legendFormat": "409"
+        },
+        {
+          "expr": "(sum(rate(http_server_request_duration_count{namespace=\"venue-booking\",service=\"api\",http_response_status_code=~\"4..\",http_response_status_code!=\"409\"}[$__rate_interval])) or vector(0))",
+          "legendFormat": "Other 4xx"
+        },
+        {
+          "expr": "(sum(rate(http_server_request_duration_count{namespace=\"venue-booking\",service=\"api\",http_response_status_code=~\"5..\"}[$__rate_interval])) or vector(0))",
+          "legendFormat": "5xx"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "collapsed": false,
+      "id": 4,
+      "panels": [],
+      "title": "Errors & latency",
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "h": 1,
+        "w": 24
+      }
+    },
+    {
+      "type": "timeseries",
+      "transparent": false,
+      "repeatDirection": "h",
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": ["mean", "max"]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "asc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "unit": "percentunit",
+          "color": {
+            "mode": "palette-classic-by-name"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "2xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#2E9E6B"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "409"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#E69F00"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Other 4xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#E8742A"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "5xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#D6342C"
+                }
+              },
+              {
+                "id": "custom.thresholdsStyle",
+                "value": {
+                  "mode": "dashed"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "value": null,
+                      "color": "transparent"
+                    },
+                    {
+                      "value": 0.05,
+                      "color": "red"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
       "id": 5,
       "title": "Error ratio",
       "datasource": {
@@ -235,18 +344,22 @@
       },
       "interval": "15s",
       "gridPos": {
-        "h": 8,
+        "h": 10,
         "w": 12,
         "x": 0,
-        "y": 10
+        "y": 12
       },
       "targets": [
         {
-          "expr": "(sum(rate(http_server_request_duration_count{namespace=\"venue-booking\",service=\"api\",http_response_status_code=\"409\"}[$__rate_interval])) or vector(0)) / sum(rate(http_server_request_duration_count{namespace=\"venue-booking\",service=\"api\"}[$__rate_interval]))",
+          "expr": "(sum(rate(http_server_request_duration_count{namespace=\"venue-booking\",service=\"api\",http_response_status_code=\"409\"}[$__rate_interval])) or vector(0)) / (sum(rate(http_server_request_duration_count{namespace=\"venue-booking\",service=\"api\"}[$__rate_interval])) > 1)",
           "legendFormat": "409"
         },
         {
-          "expr": "(sum(rate(http_server_request_duration_count{namespace=\"venue-booking\",service=\"api\",http_response_status_code=~\"5..\"}[$__rate_interval])) or vector(0)) / sum(rate(http_server_request_duration_count{namespace=\"venue-booking\",service=\"api\"}[$__rate_interval]))",
+          "expr": "(sum(rate(http_server_request_duration_count{namespace=\"venue-booking\",service=\"api\",http_response_status_code=~\"4..\",http_response_status_code!=\"409\"}[$__rate_interval])) or vector(0)) / (sum(rate(http_server_request_duration_count{namespace=\"venue-booking\",service=\"api\"}[$__rate_interval])) > 1)",
+          "legendFormat": "Other 4xx"
+        },
+        {
+          "expr": "(sum(rate(http_server_request_duration_count{namespace=\"venue-booking\",service=\"api\",http_response_status_code=~\"5..\"}[$__rate_interval])) or vector(0)) / (sum(rate(http_server_request_duration_count{namespace=\"venue-booking\",service=\"api\"}[$__rate_interval])) > 1)",
           "legendFormat": "5xx"
         }
       ]
@@ -257,7 +370,7 @@
       "repeatDirection": "h",
       "options": {
         "legend": {
-          "displayMode": "list",
+          "displayMode": "table",
           "placement": "bottom",
           "showLegend": true,
           "calcs": ["lastNotNull", "max"]
@@ -292,15 +405,15 @@
       },
       "interval": "15s",
       "gridPos": {
-        "h": 8,
+        "h": 10,
         "w": 12,
         "x": 12,
-        "y": 10
+        "y": 12
       },
       "targets": [
         {
-          "expr": "histogram_quantile(0.95, sum by(le,http_route)(rate(http_server_request_duration_bucket{namespace=\"venue-booking\",service=\"api\"}[$__rate_interval])))",
-          "legendFormat": "{{http_route}}"
+          "expr": "histogram_quantile(0.95, sum by(le,http_request_method,http_route)(rate(http_server_request_duration_bucket{namespace=\"venue-booking\",service=\"api\"}[$__rate_interval])))",
+          "legendFormat": "{{http_request_method}} {{http_route}}"
         }
       ]
     },
@@ -312,7 +425,7 @@
       "title": "Bookings",
       "gridPos": {
         "x": 0,
-        "y": 18,
+        "y": 22,
         "h": 1,
         "w": 24
       }
@@ -391,6 +504,17 @@
                   "mode": "fixed",
                   "fixedColor": "#8B95A1"
                 }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [10, 10]
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
               }
             ]
           }
@@ -404,10 +528,10 @@
       },
       "interval": "15s",
       "gridPos": {
-        "h": 7,
+        "h": 8,
         "w": 24,
         "x": 0,
-        "y": 19
+        "y": 23
       },
       "targets": [
         {
@@ -432,7 +556,7 @@
       "title": "Resources",
       "gridPos": {
         "x": 0,
-        "y": 26,
+        "y": 31,
         "h": 1,
         "w": 24
       }
@@ -443,10 +567,10 @@
       "repeatDirection": "h",
       "options": {
         "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
+          "displayMode": "table",
+          "placement": "right",
           "showLegend": true,
-          "calcs": ["lastNotNull", "max"]
+          "calcs": ["mean", "max"]
         },
         "tooltip": {
           "mode": "multi",
@@ -466,7 +590,8 @@
           "unit": "short",
           "color": {
             "mode": "palette-classic-by-name"
-          }
+          },
+          "decimals": 3
         },
         "overrides": []
       },
@@ -478,10 +603,10 @@
       },
       "interval": "15s",
       "gridPos": {
-        "h": 8,
+        "h": 10,
         "w": 12,
         "x": 0,
-        "y": 27
+        "y": 32
       },
       "targets": [
         {
@@ -496,10 +621,10 @@
       "repeatDirection": "h",
       "options": {
         "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
+          "displayMode": "table",
+          "placement": "right",
           "showLegend": true,
-          "calcs": ["lastNotNull", "max"]
+          "calcs": ["mean", "max"]
         },
         "tooltip": {
           "mode": "multi",
@@ -531,10 +656,10 @@
       },
       "interval": "15s",
       "gridPos": {
-        "h": 8,
+        "h": 10,
         "w": 12,
         "x": 12,
-        "y": 27
+        "y": 32
       },
       "targets": [
         {
@@ -551,7 +676,7 @@
       "title": "Workloads",
       "gridPos": {
         "x": 0,
-        "y": 35,
+        "y": 42,
         "h": 1,
         "w": 24
       }
@@ -577,7 +702,7 @@
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
-            "fillOpacity": 8,
+            "fillOpacity": 0,
             "gradientMode": "none",
             "showPoints": "never",
             "spanNulls": false,
@@ -586,20 +711,22 @@
           "unit": "short",
           "color": {
             "mode": "palette-classic-by-name"
-          }
+          },
+          "decimals": 0,
+          "min": 0
         },
         "overrides": [
           {
             "matcher": {
-              "id": "byRegexp",
-              "options": "/desired/"
+              "id": "byName",
+              "options": "api desired"
             },
             "properties": [
               {
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#8B95A1"
+                  "fixedColor": "#2E9E6B"
                 }
               },
               {
@@ -608,6 +735,131 @@
                   "fill": "dash",
                   "dash": [10, 10]
                 }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "api available"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#2E9E6B"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "web desired"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#3B7DD8"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [10, 10]
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "web available"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#3B7DD8"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "postgres desired"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8E5CC9"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [10, 10]
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "postgres available"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8E5CC9"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
               }
             ]
           }
@@ -621,27 +873,27 @@
       },
       "interval": "15s",
       "gridPos": {
-        "h": 8,
-        "w": 12,
+        "h": 10,
+        "w": 8,
         "x": 0,
-        "y": 36
+        "y": 43
       },
       "targets": [
-        {
-          "expr": "kube_deployment_spec_replicas{namespace=\"venue-booking\"}",
-          "legendFormat": "{{deployment}} desired"
-        },
         {
           "expr": "kube_deployment_status_replicas_available{namespace=\"venue-booking\"}",
           "legendFormat": "{{deployment}} available"
         },
         {
-          "expr": "kube_statefulset_replicas{namespace=\"venue-booking\"}",
-          "legendFormat": "{{statefulset}} desired"
+          "expr": "kube_statefulset_status_replicas_available{namespace=\"venue-booking\"}",
+          "legendFormat": "{{statefulset}} available"
         },
         {
-          "expr": "kube_statefulset_status_replicas_ready{namespace=\"venue-booking\"}",
-          "legendFormat": "{{statefulset}} ready"
+          "expr": "kube_deployment_spec_replicas{namespace=\"venue-booking\"}",
+          "legendFormat": "{{deployment}} desired"
+        },
+        {
+          "expr": "kube_statefulset_replicas{namespace=\"venue-booking\"}",
+          "legendFormat": "{{statefulset}} desired"
         }
       ]
     },
@@ -666,7 +918,7 @@
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
-            "fillOpacity": 8,
+            "fillOpacity": 0,
             "gradientMode": "none",
             "showPoints": "never",
             "spanNulls": false,
@@ -675,20 +927,22 @@
           "unit": "short",
           "color": {
             "mode": "palette-classic-by-name"
-          }
+          },
+          "decimals": 0,
+          "min": 0
         },
         "overrides": [
           {
             "matcher": {
-              "id": "byRegexp",
-              "options": "/desired/"
+              "id": "byName",
+              "options": "fluent-bit desired"
             },
             "properties": [
               {
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#8B95A1"
+                  "fixedColor": "#1B9AAA"
                 }
               },
               {
@@ -697,6 +951,33 @@
                   "fill": "dash",
                   "dash": [10, 10]
                 }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "fluent-bit ready"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#1B9AAA"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
               }
             ]
           }
@@ -710,19 +991,19 @@
       },
       "interval": "15s",
       "gridPos": {
-        "h": 8,
-        "w": 6,
-        "x": 12,
-        "y": 36
+        "h": 10,
+        "w": 8,
+        "x": 8,
+        "y": 43
       },
       "targets": [
         {
-          "expr": "kube_daemonset_status_desired_number_scheduled{namespace=\"venue-booking\"}",
-          "legendFormat": "{{daemonset}} desired"
-        },
-        {
           "expr": "kube_daemonset_status_number_ready{namespace=\"venue-booking\"}",
           "legendFormat": "{{daemonset}} ready"
+        },
+        {
+          "expr": "kube_daemonset_status_desired_number_scheduled{namespace=\"venue-booking\"}",
+          "legendFormat": "{{daemonset}} desired"
         }
       ]
     },
@@ -732,10 +1013,10 @@
       "repeatDirection": "h",
       "options": {
         "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
+          "displayMode": "table",
+          "placement": "right",
           "showLegend": true,
-          "calcs": ["lastNotNull", "max"]
+          "calcs": ["lastNotNull"]
         },
         "tooltip": {
           "mode": "multi",
@@ -755,22 +1036,24 @@
           "unit": "short",
           "color": {
             "mode": "palette-classic-by-name"
-          }
+          },
+          "decimals": 0,
+          "min": 0
         },
         "overrides": []
       },
       "id": 15,
-      "title": "Pod restarts",
+      "title": "Container restarts (lifetime)",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "interval": "15s",
       "gridPos": {
-        "h": 8,
-        "w": 6,
-        "x": 18,
-        "y": 36
+        "h": 10,
+        "w": 8,
+        "x": 16,
+        "y": 43
       },
       "targets": [
         {
@@ -787,7 +1070,7 @@
       "title": "Background jobs",
       "gridPos": {
         "x": 0,
-        "y": 44,
+        "y": 53,
         "h": 1,
         "w": 24
       }
@@ -822,13 +1105,30 @@
           "unit": "short",
           "color": {
             "mode": "palette-classic-by-name"
-          }
+          },
+          "decimals": 0,
+          "min": 0
         },
         "overrides": [
           {
             "matcher": {
               "id": "byName",
-              "options": "Complete"
+              "options": "Active"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#3B7DD8"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Succeeded (last 5 min)"
             },
             "properties": [
               {
@@ -843,7 +1143,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Failed"
+              "options": "Failed (last 5 min)"
             },
             "properties": [
               {
@@ -868,16 +1168,20 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 45
+        "y": 54
       },
       "targets": [
         {
-          "expr": "count(kube_job_complete{namespace=\"venue-booking\",job_name=~\"venue-report-.*\",condition=\"true\"}==1) or vector(0)",
-          "legendFormat": "Complete"
+          "expr": "sum(kube_job_status_active{namespace=\"venue-booking\",job_name=~\"venue-report-.*\"}) or vector(0)",
+          "legendFormat": "Active"
         },
         {
-          "expr": "count(kube_job_failed{namespace=\"venue-booking\",job_name=~\"venue-report-.*\",condition=\"true\"}==1) or vector(0)",
-          "legendFormat": "Failed"
+          "expr": "count(kube_job_status_completion_time{namespace=\"venue-booking\",job_name=~\"venue-report-.*\"} > time() - 300) or vector(0)",
+          "legendFormat": "Succeeded (last 5 min)"
+        },
+        {
+          "expr": "count((kube_job_status_start_time{namespace=\"venue-booking\",job_name=~\"venue-report-.*\"} > time() - 300) and on(job_name) (kube_job_failed{namespace=\"venue-booking\",job_name=~\"venue-report-.*\",condition=\"true\"} == 1)) or vector(0)",
+          "legendFormat": "Failed (last 5 min)"
         }
       ]
     },
@@ -887,7 +1191,7 @@
       "repeatDirection": "h",
       "options": {
         "legend": {
-          "displayMode": "list",
+          "displayMode": "table",
           "placement": "bottom",
           "showLegend": true,
           "calcs": ["lastNotNull", "max"]
@@ -910,12 +1214,66 @@
           "unit": "s",
           "color": {
             "mode": "palette-classic-by-name"
-          }
+          },
+          "decimals": 0
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Since last schedule"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#3B7DD8"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Since last success"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#2E9E6B"
+                }
+              },
+              {
+                "id": "custom.thresholdsStyle",
+                "value": {
+                  "mode": "dashed"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "value": null,
+                      "color": "transparent"
+                    },
+                    {
+                      "value": 120,
+                      "color": "red"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
       },
       "id": 18,
-      "title": "CronJob time since last schedule",
+      "title": "CronJob age (every 2 min)",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -925,12 +1283,16 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 45
+        "y": 54
       },
       "targets": [
         {
           "expr": "time() - kube_cronjob_status_last_schedule_time{namespace=\"venue-booking\",cronjob=\"venue-report\"}",
-          "legendFormat": "venue-report"
+          "legendFormat": "Since last schedule"
+        },
+        {
+          "expr": "time() - kube_cronjob_status_last_successful_time{namespace=\"venue-booking\",cronjob=\"venue-report\"}",
+          "legendFormat": "Since last success"
         }
       ]
     }

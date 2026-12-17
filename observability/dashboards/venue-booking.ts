@@ -5,15 +5,11 @@ import {
   FieldColorBuilder,
   FieldColorModeId,
   RowBuilder,
-  ThresholdsConfigBuilder,
-  ThresholdsMode,
 } from "@grafana/grafana-foundation-sdk/dashboard"
 import type { DynamicConfigValue } from "@grafana/grafana-foundation-sdk/dashboard"
 import {
   GraphDrawStyle,
   GraphGradientMode,
-  GraphThresholdsStyleConfigBuilder,
-  GraphThresholdsStyleMode,
   LegendDisplayMode,
   LegendPlacement,
   LineInterpolation,
@@ -35,6 +31,10 @@ const GREEN = "#2E9E6B"
 const AMBER = "#E69F00"
 const RED = "#D6342C"
 const GREY = "#8B95A1"
+const ORANGE = "#E8742A"
+const BLUE = "#3B7DD8"
+const PURPLE = "#8E5CC9"
+const TEAL = "#1B9AAA"
 
 const fixedColor = (color: string): DynamicConfigValue => ({
   id: "color",
@@ -44,10 +44,35 @@ const dashed: DynamicConfigValue = {
   id: "custom.lineStyle",
   value: { fill: "dash", dash: [10, 10] },
 }
+const noFill: DynamicConfigValue = { id: "custom.fillOpacity", value: 0 }
+// Dashed horizontal line at `at`, drawn for the overridden series only.
+const thresholdLine = (at: number): DynamicConfigValue[] => [
+  { id: "custom.thresholdsStyle", value: { mode: "dashed" } },
+  {
+    id: "thresholds",
+    value: {
+      mode: "absolute",
+      steps: [
+        { value: null, color: "transparent" },
+        { value: at, color: "red" },
+      ],
+    },
+  },
+]
 
 interface Series {
   expr: string
   legend: string
+}
+
+interface Legend {
+  placement: LegendPlacement
+  calcs: string[]
+}
+// One table row per pod: needs the side placement and a tall panel (about 8 pods fit in h 10).
+const podLegend: Legend = {
+  placement: LegendPlacement.Right,
+  calcs: ["mean", "max"],
 }
 
 interface Options {
@@ -56,6 +81,9 @@ interface Options {
   w: number
   h: number
   series: Series[]
+  legend?: Legend
+  decimals?: number
+  min?: number
   extra?: (panel: PanelBuilder) => PanelBuilder
 }
 
@@ -63,7 +91,20 @@ interface Options {
 let nextId = 1
 const row = (title: string) => new RowBuilder(title).id(nextId++)
 
-const timeseries = ({ title, unit, w, h, series, extra }: Options) => {
+const timeseries = ({
+  title,
+  unit,
+  w,
+  h,
+  series,
+  legend: legendOptions = {
+    placement: LegendPlacement.Bottom,
+    calcs: ["lastNotNull", "max"],
+  },
+  decimals,
+  min,
+  extra,
+}: Options) => {
   const panel = new PanelBuilder()
     .id(nextId++)
     .title(title)
@@ -85,12 +126,12 @@ const timeseries = ({ title, unit, w, h, series, extra }: Options) => {
     .legend(
       new VizLegendOptionsBuilder()
         .showLegend(true)
-        .displayMode(
-          series.length > 1 ? LegendDisplayMode.Table : LegendDisplayMode.List
-        )
-        .placement(LegendPlacement.Bottom)
-        .calcs(["lastNotNull", "max"])
+        .displayMode(LegendDisplayMode.Table)
+        .placement(legendOptions.placement)
+        .calcs(legendOptions.calcs)
     )
+  if (decimals !== undefined) panel.decimals(decimals)
+  if (min !== undefined) panel.min(min)
   for (const { expr, legend } of series) {
     panel.withTarget(new DataqueryBuilder().expr(expr).legendFormat(legend))
   }
@@ -98,11 +139,36 @@ const timeseries = ({ title, unit, w, h, series, extra }: Options) => {
 }
 
 const count = `${H}_count{${A}}`
-const errorRatio = (code: string) =>
-  `(sum(rate(${H}_count{${A},http_response_status_code${code}}${W})) or vector(0)) / sum(rate(${count}${W}))`
-const reportJobs = (metric: string) =>
-  `count(${metric}{${J},condition="true"}==1) or vector(0)`
-const workloadMetric = (metric: string) => `${metric}{${N}}`
+const status = {
+  ok: 'http_response_status_code=~"2.."',
+  conflict: 'http_response_status_code="409"',
+  other4xx: 'http_response_status_code=~"4..",http_response_status_code!="409"',
+  serverError: 'http_response_status_code=~"5.."',
+}
+const rateOf = (matcher: string) =>
+  `(sum(rate(${H}_count{${A},${matcher}}${W})) or vector(0))`
+// Below 1 req/s the ratio is noise (one failed request out of two reads 50%), so leave a gap.
+const errorRatio = (matcher: string) =>
+  `${rateOf(matcher)} / (sum(rate(${count}${W})) > 1)`
+const statusColors = (panel: PanelBuilder) =>
+  panel
+    .overrideByName("2xx", [fixedColor(GREEN)])
+    .overrideByName("409", [fixedColor(AMBER)])
+    .overrideByName("Other 4xx", [fixedColor(ORANGE)])
+
+// Desired and available/ready replicas share one colour per workload; desired is a thin dashed line on top.
+const replicaPair = (panel: PanelBuilder, name: string, color: string) =>
+  panel
+    .overrideByName(`${name} desired`, [
+      fixedColor(color),
+      dashed,
+      noFill,
+      { id: "custom.lineWidth", value: 1 },
+    ])
+    .overrideByName(
+      `${name} ${name === "fluent-bit" ? "ready" : "available"}`,
+      [fixedColor(color), noFill]
+    )
 
 const dashboard = new DashboardBuilder("Venue Booking")
   .uid("venue-booking")
@@ -116,8 +182,9 @@ const dashboard = new DashboardBuilder("Venue Booking")
       title: "Request rate by pod",
       unit: "reqps",
       w: 12,
-      h: 8,
+      h: 10,
       series: [{ expr: `sum by(pod)(rate(${count}${W}))`, legend: "{{pod}}" }],
+      legend: podLegend,
     })
   )
   .withPanel(
@@ -125,13 +192,15 @@ const dashboard = new DashboardBuilder("Venue Booking")
       title: "Responses by status",
       unit: "reqps",
       w: 12,
-      h: 8,
+      h: 10,
       series: [
-        {
-          expr: `sum by(http_response_status_code)(rate(${count}${W}))`,
-          legend: "{{http_response_status_code}}",
-        },
+        { expr: rateOf(status.ok), legend: "2xx" },
+        { expr: rateOf(status.conflict), legend: "409" },
+        { expr: rateOf(status.other4xx), legend: "Other 4xx" },
+        { expr: rateOf(status.serverError), legend: "5xx" },
       ],
+      extra: (panel) =>
+        statusColors(panel).overrideByName("5xx", [fixedColor(RED)]),
     })
   )
   .withRow(row("Errors & latency"))
@@ -140,27 +209,22 @@ const dashboard = new DashboardBuilder("Venue Booking")
       title: "Error ratio",
       unit: "percentunit",
       w: 12,
-      h: 8,
+      h: 10,
       series: [
-        { expr: errorRatio('="409"'), legend: "409" },
-        { expr: errorRatio('=~"5.."'), legend: "5xx" },
+        { expr: errorRatio(status.conflict), legend: "409" },
+        { expr: errorRatio(status.other4xx), legend: "Other 4xx" },
+        { expr: errorRatio(status.serverError), legend: "5xx" },
       ],
+      legend: {
+        placement: LegendPlacement.Bottom,
+        calcs: ["mean", "max"],
+      },
       extra: (panel) =>
-        panel
-          .overrideByName("409", [fixedColor(AMBER)])
-          .overrideByName("5xx", [fixedColor(RED)])
-          // Dashed line at the 5% ApiHigh5xx alert threshold.
-          .thresholdsStyle(
-            new GraphThresholdsStyleConfigBuilder().mode(
-              GraphThresholdsStyleMode.Dashed
-            )
-          )
-          .thresholds(
-            new ThresholdsConfigBuilder().mode(ThresholdsMode.Absolute).steps([
-              { value: null, color: "transparent" },
-              { value: 0.05, color: "red" },
-            ])
-          ),
+        statusColors(panel).overrideByName("5xx", [
+          fixedColor(RED),
+          // Dashed line at the 5% ApiHigh5xx alert threshold; 409 is expected and has no alert.
+          ...thresholdLine(0.05),
+        ]),
     })
   )
   .withPanel(
@@ -168,11 +232,11 @@ const dashboard = new DashboardBuilder("Venue Booking")
       title: "P95 latency by route",
       unit: "s",
       w: 12,
-      h: 8,
+      h: 10,
       series: [
         {
-          expr: `histogram_quantile(0.95, sum by(le,http_route)(rate(${H}_bucket{${A}}${W})))`,
-          legend: "{{http_route}}",
+          expr: `histogram_quantile(0.95, sum by(le,http_request_method,http_route)(rate(${H}_bucket{${A}}${W})))`,
+          legend: "{{http_request_method}} {{http_route}}",
         },
       ],
     })
@@ -183,7 +247,7 @@ const dashboard = new DashboardBuilder("Venue Booking")
       title: "Booking activity",
       unit: "ops",
       w: 24,
-      h: 7,
+      h: 8,
       series: [
         {
           expr: `sum(rate(venue_reservations_created_total{${A}}${W}))`,
@@ -202,7 +266,7 @@ const dashboard = new DashboardBuilder("Venue Booking")
         panel
           .overrideByName("Created", [fixedColor(GREEN)])
           .overrideByName("Conflicts (409)", [fixedColor(AMBER)])
-          .overrideByName("Cancelled", [fixedColor(GREY)]),
+          .overrideByName("Cancelled", [fixedColor(GREY), dashed, noFill]),
     })
   )
   .withRow(row("Resources"))
@@ -211,13 +275,15 @@ const dashboard = new DashboardBuilder("Venue Booking")
       title: "Pod CPU (cores)",
       unit: "short",
       w: 12,
-      h: 8,
+      h: 10,
+      decimals: 3,
       series: [
         {
           expr: `sum by(pod)(rate(container_cpu_usage_seconds_total{${N},container!="",image!=""}${W}))`,
           legend: "{{pod}}",
         },
       ],
+      legend: podLegend,
     })
   )
   .withPanel(
@@ -225,13 +291,14 @@ const dashboard = new DashboardBuilder("Venue Booking")
       title: "Pod memory",
       unit: "bytes",
       w: 12,
-      h: 8,
+      h: 10,
       series: [
         {
           expr: `sum by(pod)(container_memory_working_set_bytes{${N},container!="",image!=""})`,
           legend: "{{pod}}",
         },
       ],
+      legend: podLegend,
     })
   )
   .withRow(row("Workloads"))
@@ -239,68 +306,88 @@ const dashboard = new DashboardBuilder("Venue Booking")
     timeseries({
       title: "Replicas desired vs available",
       unit: "short",
-      w: 12,
-      h: 8,
+      w: 8,
+      h: 10,
+      decimals: 0,
+      min: 0,
+      // Available first, desired last: later series are drawn on top.
       series: [
         {
-          expr: workloadMetric("kube_deployment_spec_replicas"),
-          legend: "{{deployment}} desired",
-        },
-        {
-          expr: workloadMetric("kube_deployment_status_replicas_available"),
+          expr: `kube_deployment_status_replicas_available{${N}}`,
           legend: "{{deployment}} available",
         },
         {
-          expr: workloadMetric("kube_statefulset_replicas"),
-          legend: "{{statefulset}} desired",
+          expr: `kube_statefulset_status_replicas_available{${N}}`,
+          legend: "{{statefulset}} available",
         },
         {
-          expr: workloadMetric("kube_statefulset_status_replicas_ready"),
-          legend: "{{statefulset}} ready",
+          expr: `kube_deployment_spec_replicas{${N}}`,
+          legend: "{{deployment}} desired",
+        },
+        {
+          expr: `kube_statefulset_replicas{${N}}`,
+          legend: "{{statefulset}} desired",
         },
       ],
       extra: (panel) =>
-        panel
-          .lineInterpolation(LineInterpolation.StepAfter)
-          .overrideByRegexp("/desired/", [fixedColor(GREY), dashed]),
+        replicaPair(
+          replicaPair(
+            replicaPair(
+              panel
+                .fillOpacity(0)
+                .lineInterpolation(LineInterpolation.StepAfter),
+              "api",
+              GREEN
+            ),
+            "web",
+            BLUE
+          ),
+          "postgres",
+          PURPLE
+        ),
     })
   )
   .withPanel(
     timeseries({
       title: "DaemonSet desired vs ready",
       unit: "short",
-      w: 6,
-      h: 8,
+      w: 8,
+      h: 10,
+      decimals: 0,
+      min: 0,
       series: [
         {
-          expr: workloadMetric(
-            "kube_daemonset_status_desired_number_scheduled"
-          ),
-          legend: "{{daemonset}} desired",
+          expr: `kube_daemonset_status_number_ready{${N}}`,
+          legend: "{{daemonset}} ready",
         },
         {
-          expr: workloadMetric("kube_daemonset_status_number_ready"),
-          legend: "{{daemonset}} ready",
+          expr: `kube_daemonset_status_desired_number_scheduled{${N}}`,
+          legend: "{{daemonset}} desired",
         },
       ],
       extra: (panel) =>
-        panel
-          .lineInterpolation(LineInterpolation.StepAfter)
-          .overrideByRegexp("/desired/", [fixedColor(GREY), dashed]),
+        replicaPair(
+          panel.fillOpacity(0).lineInterpolation(LineInterpolation.StepAfter),
+          "fluent-bit",
+          TEAL
+        ),
     })
   )
   .withPanel(
     timeseries({
-      title: "Pod restarts",
+      title: "Container restarts (lifetime)",
       unit: "short",
-      w: 6,
-      h: 8,
+      w: 8,
+      h: 10,
+      decimals: 0,
+      min: 0,
       series: [
         {
           expr: `sum by(pod)(kube_pod_container_status_restarts_total{${N}})`,
           legend: "{{pod}}",
         },
       ],
+      legend: { placement: LegendPlacement.Right, calcs: ["lastNotNull"] },
     })
   )
   .withRow(row("Background jobs"))
@@ -310,29 +397,55 @@ const dashboard = new DashboardBuilder("Venue Booking")
       unit: "short",
       w: 12,
       h: 8,
+      decimals: 0,
+      min: 0,
       series: [
-        { expr: reportJobs("kube_job_complete"), legend: "Complete" },
-        { expr: reportJobs("kube_job_failed"), legend: "Failed" },
+        {
+          expr: `sum(kube_job_status_active{${J}}) or vector(0)`,
+          legend: "Active",
+        },
+        {
+          expr: `count(kube_job_status_completion_time{${J}} > time() - 300) or vector(0)`,
+          legend: "Succeeded (last 5 min)",
+        },
+        {
+          expr: `count((kube_job_status_start_time{${J}} > time() - 300) and on(job_name) (kube_job_failed{${J},condition="true"} == 1)) or vector(0)`,
+          legend: "Failed (last 5 min)",
+        },
       ],
       extra: (panel) =>
         panel
           .lineInterpolation(LineInterpolation.StepAfter)
-          .overrideByName("Complete", [fixedColor(GREEN)])
-          .overrideByName("Failed", [fixedColor(RED)]),
+          .overrideByName("Active", [fixedColor(BLUE)])
+          .overrideByName("Succeeded (last 5 min)", [fixedColor(GREEN)])
+          .overrideByName("Failed (last 5 min)", [fixedColor(RED)]),
     })
   )
   .withPanel(
     timeseries({
-      title: "CronJob time since last schedule",
+      title: "CronJob age (every 2 min)",
       unit: "s",
       w: 12,
       h: 8,
+      decimals: 0,
       series: [
         {
           expr: `time() - kube_cronjob_status_last_schedule_time{${N},cronjob="venue-report"}`,
-          legend: "venue-report",
+          legend: "Since last schedule",
+        },
+        {
+          expr: `time() - kube_cronjob_status_last_successful_time{${N},cronjob="venue-report"}`,
+          legend: "Since last success",
         },
       ],
+      extra: (panel) =>
+        panel
+          .overrideByName("Since last schedule", [fixedColor(BLUE)])
+          .overrideByName("Since last success", [
+            fixedColor(GREEN),
+            // A healthy CronJob stays under its 2 minute schedule; above the line, runs are failing.
+            ...thresholdLine(120),
+          ]),
     })
   )
 
