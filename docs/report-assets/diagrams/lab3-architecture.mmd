@@ -1,6 +1,9 @@
 ---
 config:
   layout: elk
+  # Network-simplex placement lines nodes up with their neighbours, so most edges run straight.
+  elk:
+    nodePlacementStrategy: NETWORK_SIMPLEX
 ---
 %% Lab 3 unified architecture: application, load, logging and observability planes in one view.
 %% Icons: ":k8s-<name>:" and ":si-<slug>:" tokens (credits in icons/CREDITS.md).
