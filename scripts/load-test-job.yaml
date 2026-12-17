@@ -1,9 +1,9 @@
-# Delete the previous run first: kubectl -n venue-booking delete job venue-load --ignore-not-found
+# Delete the previous run first: kubectl -n venue-load delete job venue-load --ignore-not-found
 apiVersion: batch/v1
 kind: Job
 metadata:
   name: venue-load
-  namespace: venue-booking
+  namespace: venue-load
   labels:
     app.kubernetes.io/name: venue-load
     app.kubernetes.io/component: load-test
@@ -23,7 +23,7 @@ spec:
           args: [run, /scripts/load-test.ts]
           env:
             - name: BASE_URL
-              value: http://api:3000/api
+              value: http://api.venue-booking:3000/api
           volumeMounts:
             - name: script
               mountPath: /scripts
