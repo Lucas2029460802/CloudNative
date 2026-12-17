@@ -26,7 +26,7 @@
 
 <div style="break-before: page"></div>
 
-<img src="report-assets/diagrams/lab3-architecture.png" alt="Lab 3 完整系统架构" style="width: 86%; max-height: none">
+<img src="report-assets/diagrams/lab3-architecture.png" alt="Lab 3 完整系统架构" style="width: 100%; max-height: none">
 
 图 1 Lab 3 完整系统架构\
 灰色实线：应用流量、SQL 读写、Job 创建与日志采集；青色线：Prometheus 每 15 秒拉取并流向 Grafana 的指标\
@@ -314,14 +314,14 @@ kubectl -n venue-booking delete job venue-report-29958336  # 17:38:54 删除失�
 
 ### 7.1 小组成员与分工
 
-下表列出 `508fc68` 之后的 Lab 3 分工及代表性提交。全部提交由同一账号推送，完整提交历史保存在代码仓库中。本组使用生成式 AI 辅助分析、编码与起草报告，所有配置、查询、实验结论与文字均由成员审阅并在集群上实测验证。
+下表列出 Lab 3 的分工。全部提交由同一账号推送，完整提交历史保存在代码仓库中。本组使用生成式 AI 辅助分析、编码与起草报告，所有配置、查询、实验结论与文字均由成员审阅并在集群上实测验证。
 
-| 成员 | 学号 | 负责内容 | 代表提交 |
-| ---- | ---- | -------- | -------- |
-| 彭知书 | 23300660010 | API OpenTelemetry 接入、9464 指标端口、oRPC 路由标签、属性白名单、业务计数器、延迟桶与集成测试 | `5e39092`、`a23b1c8`、`8174833` |
-| 黄泓力 | 24340240003 | Grafana Dashboard 面板代码、配色与图例优化、面板查询校验脚本与截图 | `c8405ad`、`5b8313c`、`b0241ca` |
-| 郑皓名 | 23340240063 | Helm values、ServiceMonitor、PrometheusRule 与测试、k6 负载 Job、实验执行与证据采集 | `40a1566`、`b039c75`、`da8c711`、`198abf2` |
-| 共同 | | 依赖配置、架构图绘制、使用文档与实验报告 | `1a52af2`、`a5c5500`、`60bb3ea`、`e14302a` |
+| 成员 | 学号 | 负责内容 |
+| ---- | ---- | -------- |
+| 彭知书 | 23300660010 | API OpenTelemetry 接入、9464 指标端口、oRPC 路由标签、属性白名单、业务计数器、延迟桶与集成测试 |
+| 黄泓力 | 24340240003 | Grafana Dashboard 面板代码、配色与图例优化、面板查询校验脚本与截图 |
+| 郑皓名 | 23340240063 | Helm values、ServiceMonitor、PrometheusRule 与测试、k6 负载 Job、实验执行与证据采集 |
+| 共同 | | 依赖配置、架构图绘制、使用文档与实验报告 |
 
 ### 7.2 主要问题与解决过程
 
