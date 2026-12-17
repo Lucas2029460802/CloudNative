@@ -51,13 +51,13 @@
 | 项目            | 内容                                                                                             |
 | --------------- | ------------------------------------------------------------------------------------------------ |
 | 主机            | Windows 11 Pro，Docker Desktop（WSL 2 后端），24 个 CPU、31 GB 内存，WSL 内存上限 20 GB           |
-| Kubernetes 环境 | minikube v1.39.0，docker 驱动，`--cpus=6 --memory=10240`，容器运行时 containerd 2.3.4            |
-| Kubernetes 版本 | 服务端 v1.37.0；kubectl v1.37.1，内置 Kustomize v5.8.1                                           |
+| Kubernetes 环境 | minikube v1.39.0，docker 驱动，`--cpus=6 --memory=10240`                        |
+| Kubernetes 版本 | 服务端 v1.37.0；kubectl v1.37.1                                           |
 | 节点数量        | 1（节点 `minikube`，同时承担控制面和工作负载）                                                   |
 | Helm            | v4.3.3                                                                                           |
 | 观测组件        | kube-prometheus-stack 93.4.0（Prometheus Operator v0.95.2），Prometheus v3.16.0，Grafana 13.3.1 |
 | 负载工具        | k6（镜像 `grafana/k6:2.4.0`），在集群内以 Job 运行                                                |
-| 应用镜像        | `venue-booking/api:3.0.1`、`venue-booking/frontend:3.0.1`、`postgres:18.7-alpine3.24`、`fluent/fluent-bit:5.2.0` |
+| 应用镜像        | `venue-booking/api:3.0.1`、`venue-booking/frontend:3.0.1` |
 
 实验指导建议的参数是 `--cpus=4 --memory=8192`。主机资源足够，本组给 minikube 分配了 6 个 CPU 和 10240 MB 内存，仍保持单节点。
 
