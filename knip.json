@@ -23,8 +23,6 @@
         "slides.md",
         "components/**",
         "layouts/**",
-        "morph/index.ts",
-        "remotion.config.ts",
         "checks/*.ts",
         "morph/render.ts",
         "scripts/*.ts"
