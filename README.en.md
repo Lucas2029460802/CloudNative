@@ -341,6 +341,7 @@ Dates and times are wall-clock values without a time zone. The API uses `APP_TIM
 | `bun run test:unit`        | Schemas, time helpers, configuration parsing, reports                                                                   | nothing                                                                 |
 | `bun run test:integration` | All endpoints against a real PostgreSQL, incl. conflicts, concurrency, DB constraint, errors, reports and Job launching | Docker (starts a throwaway PostgreSQL container) or `TEST_DATABASE_URL` |
 | `bun run test`             | Unit and integration tests                                                                                              | as above                                                                |
+| `bun run test:coverage`    | Same as `bun run test`, plus a coverage report in `coverage/`                                                           | as above                                                                |
 | `bun run test:e2e`         | Browser flows (incl. Reports page), accessibility (axe), API through the nginx proxy                                    | a running stack and Chromium                                            |
 | `bun run test:lighthouse`  | Lighthouse CI on three pages (accessibility ≥ 0.95, best practices ≥ 0.9)                                               | a running stack and Chrome                                              |
 

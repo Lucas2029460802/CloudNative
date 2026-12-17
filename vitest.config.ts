@@ -2,6 +2,11 @@ import { defineConfig } from "vitest/config"
 
 export default defineConfig({
   test: {
+    // Coverage is root-only: one run covers the unit and integration projects.
+    coverage: {
+      include: ["apps/*/src/**", "packages/*/src/**"],
+      reporter: ["text-summary", "json-summary", "lcov", "html"],
+    },
     projects: [
       {
         test: {

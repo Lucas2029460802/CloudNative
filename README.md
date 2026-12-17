@@ -357,6 +357,7 @@ Vite 开发服务器会把 `/api` 转发给 API，与 Docker 中的 nginx 一致
 | `bun run test:unit`        | 校验规则、时间工具、配置解析、报表                                                    | 无                                                           |
 | `bun run test:integration` | 用真实 PostgreSQL 测试全部接口，包括冲突、并发、数据库约束、错误处理、报表与 Job 启动 | Docker（自动启动临时 PostgreSQL 容器）或 `TEST_DATABASE_URL` |
 | `bun run test`             | 单元测试与集成测试                                                                    | 同上                                                         |
+| `bun run test:coverage`    | 同 `bun run test`，并在 `coverage/` 中生成覆盖率报告                                  | 同上                                                         |
 | `bun run test:e2e`         | 浏览器流程（含报表页）、无障碍检查（axe）、经 nginx 代理的接口                        | 正在运行的系统和 Chromium                                    |
 | `bun run test:lighthouse`  | 对三个页面运行 Lighthouse CI（无障碍 ≥ 0.95，最佳实践 ≥ 0.9）                         | 正在运行的系统和 Chrome                                      |
 

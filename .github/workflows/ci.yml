@@ -48,7 +48,12 @@ jobs:
       - run: bun install --frozen-lockfile
       # Unit and integration tests; the integration setup starts a throwaway
       # PostgreSQL container with the Docker CLI.
-      - run: bun run test
+      - run: bun run test:coverage
+      - name: Add the coverage summary to the job summary
+        run: |
+          jq -r '.total | "| | Covered | Total | % |", "| --- | --: | --: | --: |",
+            (del(.branchesTrue) | to_entries[] | "| \(.key) | \(.value.covered) | \(.value.total) | \(.value.pct) |")' \
+            coverage/coverage-summary.json >> "$GITHUB_STEP_SUMMARY"
 
   build:
     runs-on: ubuntu-latest
