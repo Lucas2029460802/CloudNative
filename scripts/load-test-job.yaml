@@ -1,0 +1,33 @@
+# Delete the previous run first: kubectl -n venue-booking delete job venue-load --ignore-not-found
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: venue-load
+  namespace: venue-booking
+  labels:
+    app.kubernetes.io/name: venue-load
+    app.kubernetes.io/component: load-test
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: venue-load
+        app.kubernetes.io/component: load-test
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      containers:
+        - name: k6
+          image: grafana/k6:2.4.0
+          args: [run, /scripts/load-test.ts]
+          env:
+            - name: BASE_URL
+              value: http://api:3000/api
+          volumeMounts:
+            - name: script
+              mountPath: /scripts
+      volumes:
+        - name: script
+          configMap:
+            name: venue-load-script
