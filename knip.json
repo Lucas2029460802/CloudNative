@@ -10,7 +10,8 @@
     "@playwright/cli",
     "@fontsource/noto-sans-sc",
     "@fontsource/source-sans-3",
-    "mermaid"
+    "mermaid",
+    "k6"
   ],
   "workspaces": {
     "apps/api": {
@@ -36,7 +37,7 @@
       ]
     },
     ".": {
-      "entry": ["tests/**/*.ts", "scripts/*.ts"]
+      "entry": ["tests/**/*.ts", "scripts/*.ts", "observability/**/*.ts"]
     }
   }
 }
