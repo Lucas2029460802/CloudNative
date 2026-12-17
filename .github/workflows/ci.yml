@@ -180,7 +180,7 @@ jobs:
           fi
           cp .env.example .env
           IMAGE_TAG=$tag docker compose build api frontend
-          kind load docker-image --name venue-booking venue-booking/api:$tag venue-booking/frontend:$tag
+          kind load docker-image --name venue-booking "venue-booking/api:$tag" "venue-booking/frontend:$tag"
       - name: Deploy
         run: |
           cp deploy/k8s/secret.env.example deploy/k8s/secret.env
