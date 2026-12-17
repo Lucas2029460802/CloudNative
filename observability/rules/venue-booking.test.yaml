@@ -86,9 +86,9 @@ tests:
   - interval: 15s
     input_series:
       - series: http_server_request_duration_count{namespace="venue-booking",service="api",http_response_status_code="500"}
-        values: "0+5x12"
+        values: "0+30x12"
       - series: http_server_request_duration_count{namespace="venue-booking",service="api",http_response_status_code="201"}
-        values: "0+5x12"
+        values: "0+30x12"
     alert_rule_test:
       - eval_time: 2m
         alertname: ApiHigh5xx
@@ -102,21 +102,38 @@ tests:
   - interval: 15s
     input_series:
       - series: http_server_request_duration_count{namespace="venue-booking",service="api",http_response_status_code="409"}
-        values: "0+5x12"
+        values: "0+30x12"
       - series: http_server_request_duration_count{namespace="venue-booking",service="api",http_response_status_code="201"}
-        values: "0+5x12"
+        values: "0+30x12"
     alert_rule_test:
       - eval_time: 2m
         alertname: ApiHigh5xx
         exp_alerts: []
 
-  # ReportJobFailed: a failed venue-report Job fires; a failed unrelated Job stays quiet.
+  # ApiHigh5xx: one failure among two requests is a 50% ratio but only 0.03 req/s, so it stays quiet.
+  - interval: 15s
+    input_series:
+      - series: http_server_request_duration_count{namespace="venue-booking",service="api",http_response_status_code="500"}
+        values: "0 0 0 0 0 1 1 1 1 1 1 1 1"
+      - series: http_server_request_duration_count{namespace="venue-booking",service="api",http_response_status_code="201"}
+        values: "0 0 0 0 0 0 0 0 0 0 0 0 0"
+    alert_rule_test:
+      - eval_time: 90s
+        alertname: ApiHigh5xx
+        exp_alerts: []
+
+  # ReportJobFailed: a failed venue-report Job fires; a failed unrelated Job stays quiet;
+  # a failure older than 15 min stops firing.
   - interval: 15s
     input_series:
       - series: kube_job_failed{namespace="venue-booking",job_name="venue-report-123",condition="true"}
         values: "0 0 1 1 1 1"
       - series: kube_job_failed{namespace="venue-booking",job_name="venue-load",condition="true"}
         values: "1x5"
+      - series: kube_job_status_start_time{namespace="venue-booking",job_name="venue-report-123"}
+        values: "0x5"
+      - series: kube_job_status_start_time{namespace="venue-booking",job_name="venue-load"}
+        values: "0x5"
     alert_rule_test:
       - eval_time: 60s
         alertname: ReportJobFailed
@@ -130,3 +147,15 @@ tests:
             exp_annotations:
               summary: Report Job failed
               description: Job venue-report-123 failed.
+
+  # ReportJobFailed: a Job that failed over 15 min ago (start time 0, now 1000 s) stays quiet.
+  - interval: 15s
+    input_series:
+      - series: kube_job_failed{namespace="venue-booking",job_name="venue-report-old",condition="true"}
+        values: "1x100"
+      - series: kube_job_status_start_time{namespace="venue-booking",job_name="venue-report-old"}
+        values: "0x100"
+    alert_rule_test:
+      - eval_time: 1000s
+        alertname: ReportJobFailed
+        exp_alerts: []

@@ -38,7 +38,7 @@ spec:
             summary: Database unavailable
             description: StatefulSet postgres has {{ $value }} ready replicas.
         - alert: ApiHigh5xx
-          expr: sum(rate(http_server_request_duration_count{namespace="venue-booking",service="api",http_response_status_code=~"5.."}[1m])) / sum(rate(http_server_request_duration_count{namespace="venue-booking",service="api"}[1m])) > 0.05
+          expr: sum(rate(http_server_request_duration_count{namespace="venue-booking",service="api",http_response_status_code=~"5.."}[1m])) / sum(rate(http_server_request_duration_count{namespace="venue-booking",service="api"}[1m])) > 0.05 and sum(rate(http_server_request_duration_count{namespace="venue-booking",service="api"}[1m])) > 1
           for: 15s
           labels:
             team: venue-booking
@@ -47,7 +47,7 @@ spec:
             summary: Server errors exceed 5% of API requests
             description: The API 5xx ratio over the last minute is {{ $value | humanizePercentage }}.
         - alert: ReportJobFailed
-          expr: kube_job_failed{namespace="venue-booking",job_name=~"venue-report-.*",condition="true"} == 1
+          expr: kube_job_failed{namespace="venue-booking",job_name=~"venue-report-.*",condition="true"} == 1 and on(job_name) (time() - kube_job_status_start_time{namespace="venue-booking",job_name=~"venue-report-.*"}) < 900
           for: 15s
           labels:
             team: venue-booking
