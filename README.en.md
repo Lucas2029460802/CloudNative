@@ -1,6 +1,6 @@
 # Venue Booking System
 
-[![coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Lucas2029460802/CloudNative/badges/coverage.json)](https://github.com/Lucas2029460802/CloudNative/actions/workflows/ci.yml?query=branch%3Amain)
+[![coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Lucas2029460802/CloudNative/badges/coverage.json)](https://github.com/Lucas2029460802/CloudNative/actions/workflows/ci.yml?query=branch%3Amain) [![API coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Lucas2029460802/CloudNative/badges/coverage-api.json)](https://github.com/Lucas2029460802/CloudNative/actions/workflows/ci.yml?query=branch%3Amain) [![web coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Lucas2029460802/CloudNative/badges/coverage-web.json)](https://github.com/Lucas2029460802/CloudNative/actions/workflows/ci.yml?query=branch%3Amain) [![contracts coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Lucas2029460802/CloudNative/badges/coverage-contracts.json)](https://github.com/Lucas2029460802/CloudNative/actions/workflows/ci.yml?query=branch%3Amain)
 
 [English](README.en.md) | [简体中文](README.md)
 
