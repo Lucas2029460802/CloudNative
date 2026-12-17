@@ -1,0 +1,33 @@
+# Captured 2026-12-17 17:13:27 UTC+8 (epoch 1797498807)
+Latency, mid-plateau epoch 1797498537 (17:08:57), [1m]. API 3.0.1 has sub-5 ms buckets.
+
+$ promql: histogram_quantile(0.95, sum by(le,http_route)(rate(http_server_request_duration_bucket{namespace="venue-booking",service="api"}[1m])))  @time=1797498537
+{http_route=/reservations} 0.017355769230769244
+{http_route=/reservations/{id}/cancel} 0.009774305555555555
+{http_route=/venues} 0.00241085409252669
+
+$ promql: histogram_quantile(0.95, sum by(le)(rate(http_server_request_duration_bucket{namespace="venue-booking",service="api"}[1m])))  @time=1797498537
+{} 0.009966806722689073
+
+$ promql: histogram_quantile(0.50, sum by(le,http_route)(rate(http_server_request_duration_bucket{namespace="venue-booking",service="api"}[1m])))  @time=1797498537
+{http_route=/reservations} 0.007189973614775726
+{http_route=/reservations/{id}/cancel} 0.005659722222222222
+{http_route=/venues} 0.0014644128113879004
+
+$ promql: histogram_quantile(0.95, sum by(le,http_route,http_response_status_code)(rate(http_server_request_duration_bucket{namespace="venue-booking",service="api",http_request_method="POST"}[1m])))  @time=1797498537
+{http_response_status_code=201,http_route=/reservations} 0.019045000000000006
+{http_response_status_code=200,http_route=/reservations/{id}/cancel} 0.009774305555555555
+{http_response_status_code=409,http_route=/reservations} 0.009663043478260868
+
+$ promql: sum(rate(http_server_request_duration_sum{namespace="venue-booking",service="api"}[1m]))/sum(rate(http_server_request_duration_count{namespace="venue-booking",service="api"}[1m]))  @time=1797498537
+{} 0.004830391652008543
+
+Plateau average ([7m] at 1797498747):
+
+$ promql: histogram_quantile(0.95, sum by(le,http_route)(rate(http_server_request_duration_bucket{namespace="venue-booking",service="api"}[7m])))  @time=1797498747
+{http_route=/venues} 0.002394032257143857
+{http_route=/reservations} 0.015457104557640747
+{http_route=/reservations/{id}/cancel} 0.009530046674445743
+
+$ promql: histogram_quantile(0.95, sum by(le)(rate(http_server_request_duration_bucket{namespace="venue-booking",service="api"}[7m])))  @time=1797498747
+{} 0.009793318543737635

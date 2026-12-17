@@ -1,0 +1,224 @@
+# Captured 2026-12-17 17:28:21 UTC+8 (epoch 1797499701)
+C1: API pod deleted under load. Load Job start 17:18:37 (epoch 1797499117), baseline T0 17:21:03-17:21:09, inject 17:21:15 (epoch 1797499275).
+
+$ kubectl -n venue-booking get pods -o wide | grep api   # before inject
+api-754f995cc7-dw74f                 1/1     Running     0          18m    10.244.0.79   minikube   <none>           <none>
+api-754f995cc7-rfc4z                 1/1     Running     0          18m    10.244.0.80   minikube   <none>           <none>
+api-754f995cc7-vtbm8                 1/1     Running     0          18m    10.244.0.77   minikube   <none>           <none>
+
+$ date; kubectl -n venue-booking delete pod api-754f995cc7-dw74f --wait=false
+T_inject 17:21:15 1797499275
+pod "api-754f995cc7-dw74f" deleted from venue-booking namespace
+
+$ kubectl -n venue-booking get pods -w --no-headers   # timestamped, api lines only
+17:18:38 api-754f995cc7-dw74f                 1/1   Running     0     16m
+17:18:38 api-754f995cc7-rfc4z                 1/1   Running     0     16m
+17:18:38 api-754f995cc7-vtbm8                 1/1   Running     0     16m
+17:21:15 api-754f995cc7-dw74f                 1/1   Terminating         0     18m
+17:21:15 api-754f995cc7-dw74f                 1/1   Terminating         0     18m
+17:21:15 api-754f995cc7-h7rts                 0/1   Pending             0     0s
+17:21:15 api-754f995cc7-h7rts                 0/1   Pending             0     0s
+17:21:15 api-754f995cc7-h7rts                 0/1   ContainerCreating   0     0s
+17:21:15 api-754f995cc7-dw74f                 0/1   Completed           0     18m
+17:21:16 api-754f995cc7-dw74f                 0/1   Completed           0     18m
+17:21:16 api-754f995cc7-dw74f                 0/1   Completed           0     18m
+17:21:16 api-754f995cc7-h7rts                 0/1   ContainerCreating   0     1s
+17:21:16 api-754f995cc7-h7rts                 0/1   Running             0     1s
+17:21:18 api-754f995cc7-h7rts                 0/1   Running             0     2s
+17:21:18 api-754f995cc7-h7rts                 0/1   Running             0     2s
+17:21:18 api-754f995cc7-h7rts                 1/1   Running             0     3s
+
+$ poller every 15 s (bun script over Prometheus HTTP API): avail/ready=kube_deployment_status_replicas_{available,ready}{deployment="api"}, upTargets1=count(up{namespace="venue-booking",service="api"}==1), rate=sum(rate(http_server_request_duration_count{...}[1m])), 5xxRatio, p95, pods=per-pod rate, alerts=/api/v1/alerts
+17:20:23 1797499223 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=29.2 5xxRatio=NaN p95=9.9ms pods[rfc4z=10.3 dw74f=9.1 vtbm8=9.8] alerts=-
+17:20:38 1797499238 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=28.8 5xxRatio=NaN p95=9.8ms pods[rfc4z=9.7 dw74f=9.3 vtbm8=9.9] alerts=-
+17:20:53 1797499253 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=29.2 5xxRatio=NaN p95=9.8ms pods[rfc4z=9.1 dw74f=9.6 vtbm8=10.5] alerts=-
+17:21:08 1797499268 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=29.9 5xxRatio=NaN p95=9.7ms pods[rfc4z=9.2 dw74f=10.3 vtbm8=10.4] alerts=-
+17:21:23 1797499283 avail=3 ready=3 pgReady=1 upTargets1=4 up0=NaN rate=28.6 5xxRatio=NaN p95=9.8ms pods[rfc4z=9.8 dw74f=8.8 vtbm8=10.0] alerts=-
+17:21:38 1797499298 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=30.5 5xxRatio=NaN p95=9.8ms pods[rfc4z=10.2 dw74f=6.7 vtbm8=10.3 h7rts=3.2] alerts=-
+17:21:53 1797499313 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=25.9 5xxRatio=NaN p95=9.9ms pods[rfc4z=10.3 vtbm8=10.0 h7rts=5.5] alerts=-
+17:22:08 1797499328 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=28.3 5xxRatio=NaN p95=9.8ms pods[rfc4z=10.0 vtbm8=10.3 h7rts=7.9] alerts=-
+17:22:23 1797499343 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=29.4 5xxRatio=NaN p95=9.8ms pods[rfc4z=10.1 vtbm8=9.6 h7rts=9.6] alerts=-
+17:22:38 1797499358 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=29.6 5xxRatio=NaN p95=9.8ms pods[rfc4z=9.6 vtbm8=9.7 h7rts=10.2] alerts=-
+17:22:53 1797499373 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=29.2 5xxRatio=NaN p95=14.3ms pods[rfc4z=9.1 vtbm8=9.6 h7rts=10.5] alerts=-
+17:23:08 1797499388 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=28.9 5xxRatio=NaN p95=16.5ms pods[rfc4z=9.2 vtbm8=9.4 h7rts=10.2] alerts=-
+17:23:23 1797499403 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=28.6 5xxRatio=NaN p95=17.5ms pods[rfc4z=9.4 vtbm8=9.4 h7rts=9.8] alerts=-
+17:23:38 1797499418 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=28.7 5xxRatio=NaN p95=19.0ms pods[rfc4z=9.7 vtbm8=9.6 h7rts=9.4] alerts=-
+17:23:53 1797499433 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=29.5 5xxRatio=NaN p95=20.6ms pods[rfc4z=9.8 vtbm8=10.0 h7rts=9.7] alerts=-
+17:24:08 1797499448 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=29.7 5xxRatio=NaN p95=19.7ms pods[rfc4z=10.0 vtbm8=10.0 h7rts=9.6] alerts=-
+17:24:23 1797499463 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=29.4 5xxRatio=NaN p95=13.7ms pods[rfc4z=10.0 vtbm8=9.9 h7rts=9.4] alerts=-
+17:24:38 1797499478 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=29.1 5xxRatio=NaN p95=9.7ms pods[rfc4z=9.5 vtbm8=10.3 h7rts=9.3] alerts=-
+17:24:53 1797499493 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=29.3 5xxRatio=NaN p95=9.7ms pods[rfc4z=9.7 vtbm8=10.4 h7rts=9.2] alerts=-
+
+ALERT transitions seen by the poller during C1 (whole run):
+(none)
+
+$ curl /api/v1/alerts  # at end
+no venue-booking alerts active/pending
+
+$ promql(query_range 1797499230..1797499380 step 15s): kube_deployment_status_replicas_available{deployment="api"}
+{container=kube-state-metrics,deployment=api,endpoint=http,instance=10.244.0.25:8080,job=kube-state-metrics,namespace=venue-booking,pod=kps-kube-state-metrics-dc46747f8-2g7rk,service=kps-kube-state-metrics} 17:20:30=3.00 17:20:45=3.00 17:21:00=3.00 17:21:15=3.00 17:21:30=3.00 17:21:45=3.00 17:22:00=3.00 17:22:15=3.00 17:22:30=3.00 17:22:45=3.00 17:23:00=3.00
+
+$ promql(query_range 1797499230..1797499380 step 15s): kube_deployment_status_replicas_ready{deployment="api"}
+{container=kube-state-metrics,deployment=api,endpoint=http,instance=10.244.0.25:8080,job=kube-state-metrics,namespace=venue-booking,pod=kps-kube-state-metrics-dc46747f8-2g7rk,service=kps-kube-state-metrics} 17:20:30=3.00 17:20:45=3.00 17:21:00=3.00 17:21:15=3.00 17:21:30=3.00 17:21:45=3.00 17:22:00=3.00 17:22:15=3.00 17:22:30=3.00 17:22:45=3.00 17:23:00=3.00
+
+$ promql(query_range 1797499230..1797499380 step 15s): count(up{namespace="venue-booking",service="api"}==1)
+{} 17:20:30=3.00 17:20:45=3.00 17:21:00=3.00 17:21:15=3.00 17:21:30=3.00 17:21:45=3.00 17:22:00=3.00 17:22:15=3.00 17:22:30=3.00 17:22:45=3.00 17:23:00=3.00
+
+$ promql(query_range 1797499230..1797499380 step 15s): up{namespace="venue-booking",service="api"}
+{container=api,endpoint=metrics,instance=10.244.0.77:9464,job=api,namespace=venue-booking,pod=api-754f995cc7-vtbm8,service=api} 17:20:30=1.00 17:20:45=1.00 17:21:00=1.00 17:21:15=1.00 17:21:30=1.00 17:21:45=1.00 17:22:00=1.00 17:22:15=1.00 17:22:30=1.00 17:22:45=1.00 17:23:00=1.00
+{container=api,endpoint=metrics,instance=10.244.0.79:9464,job=api,namespace=venue-booking,pod=api-754f995cc7-dw74f,service=api} 17:20:30=1.00 17:20:45=1.00 17:21:00=1.00 17:21:15=1.00
+{container=api,endpoint=metrics,instance=10.244.0.80:9464,job=api,namespace=venue-booking,pod=api-754f995cc7-rfc4z,service=api} 17:20:30=1.00 17:20:45=1.00 17:21:00=1.00 17:21:15=1.00 17:21:30=1.00 17:21:45=1.00 17:22:00=1.00 17:22:15=1.00 17:22:30=1.00 17:22:45=1.00 17:23:00=1.00
+{container=api,endpoint=metrics,instance=10.244.0.93:9464,job=api,namespace=venue-booking,pod=api-754f995cc7-h7rts,service=api} 17:21:30=1.00 17:21:45=1.00 17:22:00=1.00 17:22:15=1.00 17:22:30=1.00 17:22:45=1.00 17:23:00=1.00
+
+$ promql(query_range 1797499230..1797499380 step 15s): sum by(pod)(rate(http_server_request_duration_count{namespace="venue-booking",service="api"}[1m]))
+{pod=api-754f995cc7-dw74f} 17:20:30=9.07 17:20:45=9.27 17:21:00=9.56 17:21:15=10.27 17:21:30=7.64 17:21:45=5.48
+{pod=api-754f995cc7-h7rts} 17:21:45=4.25 17:22:00=6.53 17:22:15=8.93 17:22:30=9.62 17:22:45=10.22 17:23:00=10.53
+{pod=api-754f995cc7-rfc4z} 17:20:30=10.33 17:20:45=9.67 17:21:00=9.09 17:21:15=9.22 17:21:30=9.84 17:21:45=10.24 17:22:00=10.33 17:22:15=10.02 17:22:30=10.11 17:22:45=9.60 17:23:00=9.07
+{pod=api-754f995cc7-vtbm8} 17:20:30=9.91 17:20:45=10.53 17:21:00=10.38 17:21:15=10.00 17:21:30=10.31 17:21:45=10.02 17:22:00=10.33 17:22:15=9.64 17:22:30=9.73 17:22:45=9.58 17:23:00=9.44
+
+$ promql(query_range 1797499230..1797499380 step 15s): sum(rate(http_server_request_duration_count{namespace="venue-booking",service="api"}[1m]))
+{} 17:20:30=29.31 17:20:45=29.47 17:21:00=29.02 17:21:15=29.49 17:21:30=27.80 17:21:45=30.00 17:22:00=27.19 17:22:15=28.60 17:22:30=29.47 17:22:45=29.40 17:23:00=29.04
+
+$ promql(query_range 1797499230..1797499380 step 15s): sum(rate(http_server_request_duration_count{namespace="venue-booking",service="api",http_response_status_code=~"5.."}[1m]))
+
+$ promql(query_range 1797499230..1797499380 step 15s): sum by(http_response_status_code)(rate(http_server_request_duration_count{namespace="venue-booking",service="api"}[1m]))
+{http_response_status_code=200} 17:20:30=17.62 17:20:45=17.71 17:21:00=17.27 17:21:15=17.76 17:21:30=16.57 17:21:45=18.14 17:22:00=16.28 17:22:15=17.07 17:22:30=17.71 17:22:45=17.40 17:23:00=17.67
+{http_response_status_code=201} 17:20:30=8.73 17:20:45=8.78 17:21:00=8.84 17:21:15=8.78 17:21:30=8.36 17:21:45=8.78 17:22:00=8.12 17:22:15=8.61 17:22:30=8.82 17:22:45=9.04 17:23:00=8.64
+{http_response_status_code=202} 17:20:30=0.00 17:20:45=0.00 17:21:00=0.00 17:21:15=0.00 17:21:30=0.00 17:21:45=0.00 17:22:00=0.00 17:22:15=0.00 17:22:30=0.00 17:22:45=0.00 17:23:00=0.00
+{http_response_status_code=409} 17:20:30=2.96 17:20:45=2.98 17:21:00=2.91 17:21:15=2.96 17:21:30=2.87 17:21:45=3.08 17:22:00=2.79 17:22:15=2.92 17:22:30=2.93 17:22:45=2.96 17:23:00=2.73
+
+$ promql(query_range 1797499230..1797499380 step 15s): histogram_quantile(0.95, sum by(le)(rate(http_server_request_duration_bucket{namespace="venue-booking",service="api"}[1m])))
+{} 17:20:30=0.01 17:20:45=0.01 17:21:00=0.01 17:21:15=0.01 17:21:30=0.01 17:21:45=0.01 17:22:00=0.01 17:22:15=0.01 17:22:30=0.01 17:22:45=0.01 17:23:00=0.02
+
+$ promql(query_range 1797499230..1797499380 step 15s): kube_pod_container_status_ready{namespace="venue-booking",pod=~"api-.*"}
+{container=api,endpoint=http,instance=10.244.0.25:8080,job=kube-state-metrics,namespace=venue-booking,pod=api-754f995cc7-dw74f,service=kps-kube-state-metrics,uid=d3932b4e-e18d-4a86-a508-4662f0dda2f1} 17:20:30=1.00 17:20:45=1.00 17:21:00=1.00 17:21:15=1.00
+{container=api,endpoint=http,instance=10.244.0.25:8080,job=kube-state-metrics,namespace=venue-booking,pod=api-754f995cc7-h7rts,service=kps-kube-state-metrics,uid=7fd0cc71-1aac-4dfd-b7bf-6f86276139d3} 17:21:30=1.00 17:21:45=1.00 17:22:00=1.00 17:22:15=1.00 17:22:30=1.00 17:22:45=1.00 17:23:00=1.00
+{container=api,endpoint=http,instance=10.244.0.25:8080,job=kube-state-metrics,namespace=venue-booking,pod=api-754f995cc7-rfc4z,service=kps-kube-state-metrics,uid=a1e7bfb8-b1de-40c7-b919-70bc3e79642a} 17:20:30=1.00 17:20:45=1.00 17:21:00=1.00 17:21:15=1.00 17:21:30=1.00 17:21:45=1.00 17:22:00=1.00 17:22:15=1.00 17:22:30=1.00 17:22:45=1.00 17:23:00=1.00
+{container=api,endpoint=http,instance=10.244.0.25:8080,job=kube-state-metrics,namespace=venue-booking,pod=api-754f995cc7-vtbm8,service=kps-kube-state-metrics,uid=ab07b70b-9d6d-4db9-9993-9bf283efca2c} 17:20:30=1.00 17:20:45=1.00 17:21:00=1.00 17:21:15=1.00 17:21:30=1.00 17:21:45=1.00 17:22:00=1.00 17:22:15=1.00 17:22:30=1.00 17:22:45=1.00 17:23:00=1.00
+
+$ promql(query_range 1797499118..1797499680 step 15s): ALERTS{team="venue-booking"}
+
+$ promql 5xx raw counter, end of run, 
+(empty)
+
+$ promql sum(increase(http_server_request_duration_count{namespace="venue-booking",service="api"}[10m])) at 17:28:30
+{} 13626.914717594842
+
+$ kubectl -n venue-load get job venue-load -o jsonpath=start/completion
+2026-12-17T09:18:37Z 2026-12-17T09:26:41Z
+
+$ kubectl -n venue-load logs job/venue-load | tail -40
+
+    http_req_duration
+    ✓ 'p(95)<1000' p(95)=11.01ms
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 13267   27.600661/s
+    checks_succeeded...: 100.00% 13267 out of 13267
+    checks_failed......: 0.00%   0 out of 13267
+
+    ✓ venues listed
+    ✓ booking created
+    ✓ repeat conflicts
+    ✓ booking cancelled
+
+    HTTP
+    http_req_duration..............: avg=6.13ms min=982.3µs med=5.77ms max=660.5ms p(90)=9.38ms p(95)=11.01ms
+      { expected_response:true }...: avg=6.13ms min=982.3µs med=5.77ms max=660.5ms p(90)=9.38ms p(95)=11.01ms
+    http_req_failed................: 0.00%  0 out of 13268
+    http_reqs......................: 13268  27.602741/s
+
+    EXECUTION
+    iteration_duration.............: avg=1.02s  min=1.01s   med=1.02s  max=1.67s   p(90)=1.02s  p(95)=1.03s  
+    iterations.....................: 3979   8.27791/s
+    vus............................: 1      min=1          max=9
+    vus_max........................: 9      min=9          max=9
+
+    NETWORK
+    data_received..................: 12 MB  24 kB/s
+    data_sent......................: 2.6 MB 5.5 kB/s
+
+
+
+
+running (8m00.7s), 0/9 VUs, 3979 complete and 0 interrupted iterations
+default ✓ [ 100% ] 0/9 VUs  8m0s
+
+$ kubectl get events -n venue-booking --sort-by=.lastTimestamp | tail -20
+6m26s       Normal    Completed           job/venue-report-29958322                Job completed
+4m29s       Normal    SuccessfulCreate    job/venue-report-29958324                Created pod: venue-report-29958324-dwbjm
+4m29s       Normal    Scheduled           pod/venue-report-29958324-dwbjm          Successfully assigned venue-booking/venue-report-29958324-dwbjm to minikube
+4m29s       Normal    Pulled              pod/venue-report-29958324-dwbjm          Container image "venue-booking/api:3.0.1" already present on machine and can be accessed by the pod
+4m29s       Normal    Created             pod/venue-report-29958324-dwbjm          Container created
+4m29s       Normal    Started             pod/venue-report-29958324-dwbjm          Container started
+4m26s       Normal    Completed           job/venue-report-29958324                Job completed
+2m29s       Normal    Scheduled           pod/venue-report-29958326-sjfj6          Successfully assigned venue-booking/venue-report-29958326-sjfj6 to minikube
+2m29s       Normal    Pulled              pod/venue-report-29958326-sjfj6          Container image "venue-booking/api:3.0.1" already present on machine and can be accessed by the pod
+2m29s       Normal    Created             pod/venue-report-29958326-sjfj6          Container created
+2m29s       Normal    Started             pod/venue-report-29958326-sjfj6          Container started
+2m29s       Normal    SuccessfulCreate    job/venue-report-29958326                Created pod: venue-report-29958326-sjfj6
+2m27s       Normal    Completed           job/venue-report-29958326                Job completed
+29s         Normal    Scheduled           pod/venue-report-29958328-wc98q          Successfully assigned venue-booking/venue-report-29958328-wc98q to minikube
+29s         Normal    Pulled              pod/venue-report-29958328-wc98q          Container image "venue-booking/api:3.0.1" already present on machine and can be accessed by the pod
+29s         Normal    Created             pod/venue-report-29958328-wc98q          Container created
+29s         Normal    Started             pod/venue-report-29958328-wc98q          Container started
+29s         Normal    SuccessfulCreate    job/venue-report-29958328                Created pod: venue-report-29958328-wc98q
+29s         Normal    SuccessfulCreate    cronjob/venue-report                     (combined from similar events): Created job venue-report-29958328
+26s         Normal    Completed           job/venue-report-29958328                Job completed
+
+$ kubectl -n venue-booking get pods
+NAME                                 READY   STATUS      RESTARTS   AGE
+api-754f995cc7-h7rts                 1/1     Running     0          7m14s
+api-754f995cc7-rfc4z                 1/1     Running     0          25m
+api-754f995cc7-vtbm8                 1/1     Running     0          26m
+fluent-bit-44m79                     1/1     Running     0          113m
+postgres-0                           1/1     Running     0          113m
+venue-report-29958324-dwbjm          0/1     Completed   0          4m29s
+venue-report-29958326-sjfj6          0/1     Completed   0          2m29s
+venue-report-29958328-wc98q          0/1     Completed   0          29s
+venue-report-manual-51-9471e-n5fdc   0/1     Completed   0          14m
+web-648b4767dd-6n8tj                 1/1     Running     0          26m
+web-648b4767dd-jwk7q                 1/1     Running     0          26m
+
+$ kubectl get events -n venue-booking --sort-by=.lastTimestamp | grep api-
+57m         Normal    Scheduled           pod/api-649f85c754-rp5vp                 Successfully assigned venue-booking/api-649f85c754-rp5vp to minikube
+57m         Normal    Started             pod/api-649f85c754-rp5vp                 Container started
+57m         Normal    Pulled              pod/api-649f85c754-rp5vp                 Container image "venue-booking/api:3.0.0" already present on machine and can be accessed by the pod
+57m         Normal    Created             pod/api-649f85c754-rp5vp                 Container created
+57m         Normal    Killing             pod/api-cccdc8759-knmcc                  Stopping container api
+57m         Normal    Scheduled           pod/api-649f85c754-dmbs2                 Successfully assigned venue-booking/api-649f85c754-dmbs2 to minikube
+57m         Normal    Pulled              pod/api-649f85c754-dmbs2                 Container image "venue-booking/api:3.0.0" already present on machine and can be accessed by the pod
+57m         Normal    Started             pod/api-649f85c754-dmbs2                 Container started
+57m         Normal    Created             pod/api-649f85c754-dmbs2                 Container created
+56m         Normal    Scheduled           pod/api-649f85c754-c8b84                 Successfully assigned venue-booking/api-649f85c754-c8b84 to minikube
+56m         Normal    Killing             pod/api-cccdc8759-hq2lw                  Stopping container api
+56m         Normal    Started             pod/api-649f85c754-c8b84                 Container started
+56m         Normal    Created             pod/api-649f85c754-c8b84                 Container created
+56m         Normal    Pulled              pod/api-649f85c754-c8b84                 Container image "venue-booking/api:3.0.0" already present on machine and can be accessed by the pod
+56m         Normal    Killing             pod/api-cccdc8759-zhc7x                  Stopping container api
+26m         Normal    Scheduled           pod/api-754f995cc7-vtbm8                 Successfully assigned venue-booking/api-754f995cc7-vtbm8 to minikube
+26m         Normal    Pulled              pod/api-754f995cc7-vtbm8                 Container image "venue-booking/api:3.0.1" already present on machine and can be accessed by the pod
+26m         Normal    Started             pod/api-754f995cc7-vtbm8                 Container started
+26m         Normal    Created             pod/api-754f995cc7-vtbm8                 Container created
+26m         Normal    Killing             pod/api-649f85c754-rp5vp                 Stopping container api
+26m         Normal    Scheduled           pod/api-754f995cc7-dw74f                 Successfully assigned venue-booking/api-754f995cc7-dw74f to minikube
+26m         Normal    Pulled              pod/api-754f995cc7-dw74f                 Container image "venue-booking/api:3.0.1" already present on machine and can be accessed by the pod
+26m         Normal    Created             pod/api-754f995cc7-dw74f                 Container created
+26m         Normal    Started             pod/api-754f995cc7-dw74f                 Container started
+26m         Normal    Scheduled           pod/api-754f995cc7-rfc4z                 Successfully assigned venue-booking/api-754f995cc7-rfc4z to minikube
+26m         Normal    Killing             pod/api-649f85c754-c8b84                 Stopping container api
+26m         Normal    Created             pod/api-754f995cc7-rfc4z                 Container created
+26m         Normal    Pulled              pod/api-754f995cc7-rfc4z                 Container image "venue-booking/api:3.0.1" already present on machine and can be accessed by the pod
+26m         Normal    Started             pod/api-754f995cc7-rfc4z                 Container started
+26m         Normal    Killing             pod/api-649f85c754-dmbs2                 Stopping container api
+7m23s       Normal    Killing             pod/api-754f995cc7-dw74f                 Stopping container api
+7m23s       Warning   Unhealthy           pod/api-754f995cc7-dw74f                 Readiness probe failed: Get "http://10.244.0.79:3000/api/health": dial tcp 10.244.0.79:3000: connect: connection refused
+7m23s       Normal    Scheduled           pod/api-754f995cc7-h7rts                 Successfully assigned venue-booking/api-754f995cc7-h7rts to minikube
+7m22s       Normal    Pulled              pod/api-754f995cc7-h7rts                 Container image "venue-booking/api:3.0.1" already present on machine and can be accessed by the pod
+7m22s       Normal    Created             pod/api-754f995cc7-h7rts                 Container created
+7m22s       Normal    Started             pod/api-754f995cc7-h7rts                 Container started

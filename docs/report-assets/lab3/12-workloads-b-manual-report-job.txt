@@ -1,0 +1,54 @@
+# Captured 2026-12-17 17:14:07 UTC+8 (epoch 1797498847)
+Manual report Job via POST /api/reports through the web Service (nginx in the web pod, in-cluster).
+POST time: 2026-12-17 17:14:08 UTC+8 epoch 1797498848
+
+$ MSYS_NO_PATHCONV=1 kubectl -n venue-booking exec deploy/web -- wget -qS -O- --header 'Content-Type: application/json' --post-data '{"from":"2026-12-10","to":"2026-12-17"}' http://web:8080/api/reports
+{"id":51,"trigger":"manual","from":"2026-12-10","to":"2026-12-17","status":"pending","jobName":"venue-report-manual-51-9471e","createdAt":"2026-12-17T09:14:08.194Z","startedAt":null,"finishedAt":null,"error":null,"results":null}  HTTP/1.1 202 Accepted
+  Server: nginx/1.31.7
+  Date: Thu, 17 Dec 2026 09:14:08 GMT
+  Content-Type: application/json
+  Transfer-Encoding: chunked
+  Connection: close
+  x-served-by: api-754f995cc7-vtbm8
+  
+
+$ kubectl -n venue-booking get job venue-report-manual-51-9471e -o wide
+NAME                           STATUS     COMPLETIONS   DURATION   AGE   CONTAINERS   IMAGES                    SELECTOR
+venue-report-manual-51-9471e   Complete   1/1           3s         37s   report       venue-booking/api:3.0.1   batch.kubernetes.io/controller-uid=7e4a3565-ccb4-4622-8e12-c570f033f97b
+
+$ kubectl -n venue-booking get job venue-report-manual-51-9471e -o jsonpath='start={.status.startTime} completion={.status.completionTime}{"\n"}'
+start=2026-12-17T09:14:08Z completion=2026-12-17T09:14:11Z
+
+$ kubectl -n venue-booking get pods -l job-name=venue-report-manual-51-9471e
+NAME                                 READY   STATUS      RESTARTS   AGE
+venue-report-manual-51-9471e-n5fdc   0/1     Completed   0          37s
+
+$ kubectl -n venue-booking logs job/venue-report-manual-51-9471e | tail -5
+Report 51: succeeded
+
+Metrics queried at epoch 1797498885 (17:14:45 UTC+8)
+
+$ promql: kube_job_status_start_time{job_name="venue-report-manual-51-9471e"}  @time=1797498885
+{__name__=kube_job_status_start_time,job_name=venue-report-manual-51-9471e} 1797498848
+
+$ promql: kube_job_status_completion_time{job_name="venue-report-manual-51-9471e"}  @time=1797498885
+{__name__=kube_job_status_completion_time,job_name=venue-report-manual-51-9471e} 1797498851
+
+$ promql: kube_job_complete{job_name="venue-report-manual-51-9471e",condition="true"}  @time=1797498885
+{__name__=kube_job_complete,condition=true,job_name=venue-report-manual-51-9471e} 1
+
+$ promql: kube_job_failed{job_name="venue-report-manual-51-9471e",condition="true"}  @time=1797498885
+(empty)
+
+$ promql: kube_job_status_succeeded{job_name="venue-report-manual-51-9471e"}  @time=1797498885
+{__name__=kube_job_status_succeeded,job_name=venue-report-manual-51-9471e} 1
+
+$ promql: kube_job_status_completion_time{job_name="venue-report-manual-51-9471e"} - kube_job_status_start_time{job_name="venue-report-manual-51-9471e"}  @time=1797498885
+{job_name=venue-report-manual-51-9471e} 3
+start epoch 1797498848 = 2026-12-17 17:14:08 UTC+8
+completion epoch 1797498851 = 2026-12-17 17:14:11 UTC+8
+
+$ curl -s localhost:9090/api/v1/alerts | bun -e 'const d=JSON.parse(await Bun.stdin.text());console.log("venue alerts:",d.data.alerts.filter(a=>/Api|Postgres|Report/.test(a.labels.alertname)).map(a=>a.labels.alertname+":"+a.state))'
+venue alerts: []
+
+Agreement: kubectl start 09:14:08Z / completion 09:14:11Z, 3 s, Complete 1/1 = metrics start 1797498848, completion 1797498851, duration 3, kube_job_complete=1, kube_job_failed empty. Agree.

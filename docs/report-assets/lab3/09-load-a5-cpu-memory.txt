@@ -1,0 +1,42 @@
+# Captured 2026-12-17 17:13:28 UTC+8 (epoch 1797498809)
+Baseline = idle epoch 1797498296 (17:04:56); load = mid-plateau epoch 1797498537 (17:08:57).
+
+=== time 1797498296 ===
+
+$ promql: sum by(pod)(rate(container_cpu_usage_seconds_total{namespace="venue-booking",container!="",image!=""}[1m]))  @time=1797498296
+{pod=fluent-bit-44m79} 0.0005987697347785111
+{pod=postgres-0} 0.00845004237562622
+{pod=api-754f995cc7-vtbm8} 0.0029487337689654202
+{pod=web-648b4767dd-6n8tj} 0.0000901128383176836
+{pod=api-754f995cc7-rfc4z} 0.002082609079278245
+{pod=api-754f995cc7-dw74f} 0.0019658027359727996
+{pod=web-648b4767dd-jwk7q} 0.00012307269263252987
+
+$ promql: sum by(pod)(container_memory_working_set_bytes{namespace="venue-booking",container!="",image!=""})  @time=1797498296
+{pod=fluent-bit-44m79} 5648384
+{pod=postgres-0} 59351040
+{pod=api-754f995cc7-vtbm8} 38424576
+{pod=web-648b4767dd-6n8tj} 19599360
+{pod=api-754f995cc7-rfc4z} 38789120
+{pod=api-754f995cc7-dw74f} 37232640
+{pod=web-648b4767dd-jwk7q} 19492864
+
+=== time 1797498537 ===
+
+$ promql: sum by(pod)(rate(container_cpu_usage_seconds_total{namespace="venue-booking",container!="",image!=""}[1m]))  @time=1797498537
+{pod=fluent-bit-44m79} 0.008742973422673926
+{pod=postgres-0} 0.04567900920388513
+{pod=api-754f995cc7-vtbm8} 0.02582017742284467
+{pod=web-648b4767dd-6n8tj} 0.00009630800496782249
+{pod=api-754f995cc7-rfc4z} 0.02001373324398811
+{pod=api-754f995cc7-dw74f} 0.026351116776976415
+{pod=web-648b4767dd-jwk7q} 0.00009152591309369132
+
+$ promql: sum by(pod)(container_memory_working_set_bytes{namespace="venue-booking",container!="",image!=""})  @time=1797498537
+{pod=fluent-bit-44m79} 6578176
+{pod=postgres-0} 77565952
+{pod=api-754f995cc7-vtbm8} 56434688
+{pod=web-648b4767dd-6n8tj} 19357696
+{pod=api-754f995cc7-rfc4z} 56451072
+{pod=api-754f995cc7-dw74f} 55033856
+{pod=web-648b4767dd-jwk7q} 19255296

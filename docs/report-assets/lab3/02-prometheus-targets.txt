@@ -1,0 +1,29 @@
+# Captured 2026-12-17 17:03:07 UTC+8 (epoch 1797498187)
+
+$ curl -s localhost:9090/api/v1/targets  (summarised per scrape pool)
+serviceMonitor/monitoring/api/0                                        up=3 down=0
+serviceMonitor/monitoring/kps-grafana/0                                up=1 down=0
+serviceMonitor/monitoring/kps-kube-prometheus-stack-apiserver/0        up=1 down=0
+serviceMonitor/monitoring/kps-kube-prometheus-stack-coredns/0          up=1 down=0
+serviceMonitor/monitoring/kps-kube-prometheus-stack-kubelet/0          up=1 down=0
+serviceMonitor/monitoring/kps-kube-prometheus-stack-kubelet/1          up=1 down=0
+serviceMonitor/monitoring/kps-kube-prometheus-stack-kubelet/2          up=1 down=0
+serviceMonitor/monitoring/kps-kube-prometheus-stack-operator/0         up=1 down=0
+serviceMonitor/monitoring/kps-kube-prometheus-stack-prometheus/0       up=1 down=0
+serviceMonitor/monitoring/kps-kube-prometheus-stack-prometheus/1       up=1 down=0
+serviceMonitor/monitoring/kps-kube-state-metrics/0                     up=1 down=0
+serviceMonitor/monitoring/kps-prometheus-node-exporter/0               up=1 down=0
+
+api targets:
+http://10.244.0.77:9464/metrics up pod=api-754f995cc7-vtbm8 service=api lastScrape=2026-12-17T09:02:55.176413408Z duration=0.0029s
+http://10.244.0.79:9464/metrics up pod=api-754f995cc7-dw74f service=api lastScrape=2026-12-17T09:03:06.866795307Z duration=0.0026s
+http://10.244.0.80:9464/metrics up pod=api-754f995cc7-rfc4z service=api lastScrape=2026-12-17T09:03:04.625970288Z duration=0.0027s
+
+$ promql: up{namespace="venue-booking"}
+{__name__=up,container=api,endpoint=metrics,instance=10.244.0.55:9464,job=api,namespace=venue-booking,pod=api-649f85c754-dmbs2,service=api} 0
+{__name__=up,container=api,endpoint=metrics,instance=10.244.0.80:9464,job=api,namespace=venue-booking,pod=api-754f995cc7-rfc4z,service=api} 1
+{__name__=up,container=api,endpoint=metrics,instance=10.244.0.79:9464,job=api,namespace=venue-booking,pod=api-754f995cc7-dw74f,service=api} 1
+{__name__=up,container=api,endpoint=metrics,instance=10.244.0.77:9464,job=api,namespace=venue-booking,pod=api-754f995cc7-vtbm8,service=api} 1
+
+$ promql: count(up{namespace="venue-booking",service="api"}==1)
+{} 3

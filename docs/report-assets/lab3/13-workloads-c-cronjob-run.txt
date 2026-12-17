@@ -1,0 +1,49 @@
+# Captured 2026-12-17 17:16:42 UTC+8 (epoch 1797499002)
+CronJob venue-report, schedule */2 * * * *, timezone Asia/Shanghai.
+query time epoch 1797499002
+
+$ kubectl -n venue-booking get cronjob venue-report
+NAME           SCHEDULE      TIMEZONE        SUSPEND   ACTIVE   LAST SCHEDULE   AGE
+venue-report   */2 * * * *   Asia/Shanghai   False     0        42s             101m
+
+$ kubectl -n venue-booking get cronjob venue-report -o jsonpath='lastScheduleTime={.status.lastScheduleTime} lastSuccessfulTime={.status.lastSuccessfulTime}{"\n"}'
+lastScheduleTime=2026-12-17T09:16:00Z lastSuccessfulTime=2026-12-17T09:16:03Z
+
+$ kubectl -n venue-booking get jobs --sort-by=.metadata.creationTimestamp
+NAME                           STATUS     COMPLETIONS   DURATION   AGE
+venue-report-29958312          Complete   1/1           3s         4m43s
+venue-report-29958314          Complete   1/1           3s         2m43s
+venue-report-manual-51-9471e   Complete   1/1           3s         2m35s
+venue-report-29958316          Complete   1/1           3s         43s
+latest cron job: venue-report-29958316
+
+$ kubectl -n venue-booking get job venue-report-29958316 -o jsonpath='created={.metadata.creationTimestamp} start={.status.startTime} completion={.status.completionTime}{"\n"}'
+created=2026-12-17T09:16:00Z start=2026-12-17T09:16:00Z completion=2026-12-17T09:16:03Z
+
+$ promql: kube_cronjob_status_last_schedule_time{cronjob="venue-report"}  @time=1797499002
+{__name__=kube_cronjob_status_last_schedule_time,cronjob=venue-report} 1797498960
+
+$ promql: kube_cronjob_status_last_successful_time{cronjob="venue-report"}  @time=1797499002
+{__name__=kube_cronjob_status_last_successful_time,cronjob=venue-report} 1797498963
+
+$ promql: kube_cronjob_status_active{cronjob="venue-report"}  @time=1797499002
+{__name__=kube_cronjob_status_active,cronjob=venue-report} 0
+
+$ promql: kube_job_complete{job_name="venue-report-29958316",condition="true"}  @time=1797499002
+{__name__=kube_job_complete,condition=true,job_name=venue-report-29958316} 1
+
+$ promql: kube_job_failed{job_name="venue-report-29958316",condition="true"}  @time=1797499002
+(empty)
+
+$ promql: kube_job_status_start_time{job_name="venue-report-29958316"}  @time=1797499002
+{__name__=kube_job_status_start_time,job_name=venue-report-29958316} 1797498960
+
+$ promql: kube_job_status_completion_time{job_name="venue-report-29958316"}  @time=1797499002
+{__name__=kube_job_status_completion_time,job_name=venue-report-29958316} 1797498963
+
+$ promql: kube_cronjob_next_schedule_time{cronjob="venue-report"}  @time=1797499002
+{__name__=kube_cronjob_next_schedule_time,cronjob=venue-report} 1797499080
+
+Epoch conversions: last_schedule_time 1797498960 = 2026-12-17 17:16:00 UTC+8; Job start 1797498960 = 17:16:00; completion 1797498963 = 17:16:03; next_schedule_time 1797499080 = 17:18:00.
+
+Agreement: kubectl lastScheduleTime 09:16:00Z (= 17:16:00 UTC+8) = metric 1797498960; lastSuccessfulTime 09:16:03Z = metric 1797498963; Job venue-report-29958316 Complete 1/1 (3 s) = kube_job_complete=1, kube_job_failed empty, ACTIVE 0 = kube_cronjob_status_active 0. Agree.

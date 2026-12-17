@@ -1,0 +1,55 @@
+# Captured 2026-12-17 17:13:24 UTC+8 (epoch 1797498804)
+Load Job venue-load (ns venue-load): start 2026-12-17 17:04:58 UTC+8 (epoch ~1797498298), complete 17:13:01 (1797498781). Plateau 17:05:27-17:12:27 (1797498327-1797498747). Mid-plateau 17:08:57 (1797498537).
+
+$ kubectl -n venue-load get job venue-load -o wide
+NAME         STATUS     COMPLETIONS   DURATION   AGE     CONTAINERS   IMAGES             SELECTOR
+venue-load   Complete   1/1           8m3s       8m26s   k6           grafana/k6:2.4.0   batch.kubernetes.io/controller-uid=b3a6f392-ea11-481a-918a-eb2bb1ee128c
+
+$ kubectl -n venue-load logs job/venue-load | tail -45
+
+  █ THRESHOLDS 
+
+    checks
+    ✓ 'rate>0.99' rate=100.00%
+
+    http_req_duration
+    ✓ 'p(95)<1000' p(95)=10.22ms
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 13296   27.692066/s
+    checks_succeeded...: 100.00% 13296 out of 13296
+    checks_failed......: 0.00%   0 out of 13296
+
+    ✓ venues listed
+    ✓ booking created
+    ✓ repeat conflicts
+    ✓ booking cancelled
+
+    HTTP
+    http_req_duration..............: avg=5.35ms min=838.79µs med=5.47ms max=56.05ms p(90)=8.65ms p(95)=10.22ms
+      { expected_response:true }...: avg=5.35ms min=838.79µs med=5.47ms max=56.05ms p(90)=8.65ms p(95)=10.22ms
+    http_req_failed................: 0.00%  0 out of 13297
+    http_reqs......................: 13297  27.694148/s
+
+    EXECUTION
+    iteration_duration.............: avg=1.02s  min=1.01s    med=1.01s  max=1.07s   p(90)=1.02s  p(95)=1.02s  
+    iterations.....................: 3988   8.305954/s
+    vus............................: 1      min=1          max=9
+    vus_max........................: 9      min=9          max=9
+
+    NETWORK
+    data_received..................: 12 MB  24 kB/s
+    data_sent......................: 2.6 MB 5.5 kB/s
+
+
+
+
+running (8m00.1s), 0/9 VUs, 3988 complete and 0 interrupted iterations
+default ✓ [ 100% ] 0/9 VUs  8m0s
+
+Derived counts from the k6 script and summary: iterations=3988 -> list=3988 (+1 setup list = 3989), 201 created=3988, cancel 200=3988, 409 = http_reqs - 3989 - 3988 - 3988 = 1332 (every 3rd iteration per VU). Total http_reqs=13297.

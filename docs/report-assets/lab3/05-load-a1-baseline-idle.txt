@@ -1,0 +1,45 @@
+# Captured 2026-12-17 17:04:56 UTC+8 (epoch 1797498296)
+Idle baseline, 3 api pods 3.0.1 up ~3.5 min, no traffic.
+baseline_epoch=1797498296
+
+$ promql: sum by(pod)(container_memory_working_set_bytes{namespace="venue-booking",container!="",image!=""})  @time=1797498296
+{pod=fluent-bit-44m79} 5648384
+{pod=postgres-0} 59351040
+{pod=api-754f995cc7-vtbm8} 38424576
+{pod=web-648b4767dd-6n8tj} 19599360
+{pod=api-754f995cc7-rfc4z} 38789120
+{pod=api-754f995cc7-dw74f} 37232640
+{pod=web-648b4767dd-jwk7q} 19492864
+
+$ promql: sum by(pod)(rate(container_cpu_usage_seconds_total{namespace="venue-booking",container!="",image!=""}[1m]))  @time=1797498296
+{pod=fluent-bit-44m79} 0.0005987697347785111
+{pod=postgres-0} 0.00845004237562622
+{pod=api-754f995cc7-vtbm8} 0.0029487337689654202
+{pod=web-648b4767dd-6n8tj} 0.0000901128383176836
+{pod=api-754f995cc7-rfc4z} 0.002082609079278245
+{pod=api-754f995cc7-dw74f} 0.0019658027359727996
+{pod=web-648b4767dd-jwk7q} 0.00012307269263252987
+
+$ promql: sum(rate(http_server_request_duration_count{namespace="venue-booking",service="api"}[1m]))  @time=1797498296
+(empty)
+
+$ kubectl get pods -n venue-booking
+NAME                          READY   STATUS      RESTARTS   AGE
+api-754f995cc7-dw74f          1/1     Running     0          2m30s
+api-754f995cc7-rfc4z          1/1     Running     0          2m27s
+api-754f995cc7-vtbm8          1/1     Running     0          2m33s
+fluent-bit-44m79              1/1     Running     0          89m
+postgres-0                    1/1     Running     0          89m
+venue-report-29958300-s6ztw   0/1     Completed   0          4m57s
+venue-report-29958302-mdt9c   0/1     Completed   0          2m57s
+venue-report-29958304-hsb85   0/1     Completed   0          57s
+web-648b4767dd-6n8tj          1/1     Running     0          2m33s
+web-648b4767dd-jwk7q          1/1     Running     0          2m30s
+
+$ kubectl create namespace venue-load --dry-run=client -o name; kubectl -n venue-load delete job venue-load --ignore-not-found
+namespace/venue-load
+
+$ kubectl apply -k scripts  # at 2026-12-17 17:04:57 UTC+8 (epoch 1797498297)
+namespace/venue-load created
+configmap/venue-load-script-c4g985fdft created
+job.batch/venue-load created

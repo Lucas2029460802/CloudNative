@@ -1,0 +1,22 @@
+# Captured 2026-12-17 17:03:08 UTC+8 (epoch 1797498188)
+
+$ curl -s localhost:9090/api/v1/rules  (venue-booking group)
+group venue-booking interval 15s file /etc/prometheus/rules/prometheus-kps-kube-prometheus-stack-prometheus-rulefiles-0/monitoring-venue-booking-1d61a866-1c12-41bb-bf40-d67a325170ea.yaml
+
+ApiUnderReplicated | state=inactive | health=ok | for=15s | severity=warning
+  expr: kube_deployment_status_replicas_available{deployment="api",namespace="venue-booking"} < kube_deployment_spec_replicas{deployment="api",namespace="venue-booking"}
+
+ApiUnavailable | state=inactive | health=ok | for=30s | severity=critical
+  expr: kube_deployment_status_replicas_ready{deployment="api",namespace="venue-booking"} == 0
+
+PostgresUnavailable | state=inactive | health=ok | for=30s | severity=critical
+  expr: kube_statefulset_status_replicas_ready{namespace="venue-booking",statefulset="postgres"} == 0
+
+ApiHigh5xx | state=inactive | health=ok | for=15s | severity=warning
+  expr: sum(rate(http_server_request_duration_count{http_response_status_code=~"5..",namespace="venue-booking",service="api"}[1m])) / sum(rate(http_server_request_duration_count{namespace="venue-booking",service="api"}[1m])) > 0.05 and sum(rate(http_server_request_duration_count{namespace="venue-booking",service="api"}[1m])) > 1
+
+ReportJobFailed | state=inactive | health=ok | for=15s | severity=warning
+  expr: kube_job_failed{condition="true",job_name=~"venue-report-.*",namespace="venue-booking"} == 1 and on (job_name) (time() - kube_job_status_start_time{job_name=~"venue-report-.*",namespace="venue-booking"}) < 900
+
+$ curl -s localhost:9090/api/v1/alerts | bun -e 'const d=JSON.parse(await Bun.stdin.text());console.log("active alerts:",d.data.alerts.filter(a=>a.labels.alertname&&/Api|Postgres|Report/.test(a.labels.alertname)).length)'
+active alerts: 0

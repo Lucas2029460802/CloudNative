@@ -1,0 +1,316 @@
+# Captured 2026-12-17 17:44:25 UTC+8 (epoch 1797500666)
+C2: Postgres StatefulSet scaled to 0 under load. Load Job start 17:31:46 (epoch 1797499907); plateau 17:32:16-17:39:16; baseline 17:33:02-17:34:17; T_inject 17:34:25 (epoch 1797500065); T_recover 17:37:31 (epoch 1797500251); failed report Job deleted 17:38:54 (epoch 1797500334); load Job end ~17:39:48.
+
+$ kubectl -n venue-booking delete job --field-selector status.successful=0   # before the run
+No resources found
+
+$ kubectl -n venue-booking scale sts/postgres --replicas=0   # at 17:34:25
+statefulset.apps/postgres scaled
+
+$ kubectl -n venue-booking scale sts/postgres --replicas=1   # at 17:37:31 (T_recover)
+statefulset.apps/postgres scaled
+
+$ kubectl -n venue-booking rollout status sts/postgres; rollout status deploy/api   # postgres Ready 17:37:34, api pods Ready 17:37:35 / 17:37:40 / 17:37:41
+
+$ kubectl -n venue-booking get pods -w --no-headers   # timestamped, api + postgres lines (report Job pods omitted)
+17:31:47 api-754f995cc7-h7rts                 1/1   Running     0     10m
+17:31:47 api-754f995cc7-rfc4z                 1/1   Running     0     29m
+17:31:47 api-754f995cc7-vtbm8                 1/1   Running     0     29m
+17:31:47 postgres-0                           1/1   Running     0     116m
+17:34:25 postgres-0                           1/1   Terminating         0     119m
+17:34:25 postgres-0                           1/1   Terminating         0     119m
+17:34:25 postgres-0                           0/1   Completed           0     119m
+17:34:26 postgres-0                           0/1   Completed           0     119m
+17:34:26 postgres-0                           0/1   Completed           0     119m
+17:34:38 api-754f995cc7-vtbm8                 0/1   Running             0     32m
+17:34:39 api-754f995cc7-h7rts                 0/1   Running             0     13m
+17:34:39 api-754f995cc7-rfc4z                 0/1   Running             0     32m
+17:37:31 postgres-0                           0/1   Pending             0     0s
+17:37:31 postgres-0                           0/1   Pending             0     0s
+17:37:31 postgres-0                           0/1   ContainerCreating   0     0s
+17:37:32 postgres-0                           0/1   ContainerCreating   0     1s
+17:37:32 postgres-0                           0/1   Running             0     1s
+17:37:33 postgres-0                           0/1   Running             0     2s
+17:37:33 postgres-0                           0/1   Running             0     2s
+17:37:34 postgres-0                           1/1   Running             0     2s
+17:37:35 api-754f995cc7-rfc4z                 1/1   Running             0     35m
+17:37:40 api-754f995cc7-h7rts                 1/1   Running             0     16m
+17:37:41 api-754f995cc7-vtbm8                 1/1   Running             0     35m
+
+$ poller every 15 s; columns: avail/ready = kube_deployment_status_replicas_{available,ready}{deployment="api"}; pgReady = kube_statefulset_status_replicas_ready{statefulset="postgres"}; upTargets1 = count(up{namespace="venue-booking",service="api"}==1); rate = sum(rate(http_server_request_duration_count{...}[1m])); 5xxRatio; p95; pods = per-pod rate; alerts = /api/v1/alerts (all venue-booking alerts incl. built-in kube-state ones); targetsAPI = /api/v1/targets job=api health; raw5xx = sum by (http_route, http_response_status_code) (http_server_request_duration_count{namespace="venue-booking",service="api",http_response_status_code=~"5.."})
+ALERT lines are state changes seen by the poller (15 s resolution); exact times are in Section 3 below.
+17:33:02 1797499982 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=27.9 5xxRatio=NaN p95=9.6ms pods[rfc4z=9.8 vtbm8=9.4 h7rts=8.7] alerts=- targetsAPI=3up/3 raw5xx=[none]
+17:33:17 1797499997 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=29.4 5xxRatio=NaN p95=9.6ms pods[rfc4z=10.7 vtbm8=9.5 h7rts=9.2] alerts=- targetsAPI=3up/3 raw5xx=[none]
+17:33:32 1797500012 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=29.2 5xxRatio=NaN p95=9.8ms pods[rfc4z=10.6 vtbm8=9.4 h7rts=9.2] alerts=- targetsAPI=3up/3 raw5xx=[none]
+17:33:47 1797500027 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=29.6 5xxRatio=NaN p95=9.9ms pods[rfc4z=10.1 vtbm8=10.0 h7rts=9.4] alerts=- targetsAPI=3up/3 raw5xx=[none]
+17:34:02 1797500042 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=29.4 5xxRatio=NaN p95=10.4ms pods[rfc4z=9.4 vtbm8=10.0 h7rts=10.0] alerts=- targetsAPI=3up/3 raw5xx=[none]
+17:34:17 1797500057 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=29.2 5xxRatio=NaN p95=12.4ms pods[rfc4z=9.3 vtbm8=10.1 h7rts=9.9] alerts=- targetsAPI=3up/3 raw5xx=[none]
+17:34:32 1797500072 avail=3 ready=3 pgReady=0 upTargets1=3 up0=NaN rate=29.5 5xxRatio=NaN p95=10.0ms pods[rfc4z=9.6 vtbm8=10.0 h7rts=9.9] alerts=- targetsAPI=3up/3 raw5xx=[none]
+   ALERT 17:34:47 PostgresUnavailable -> pending (activeAt 2026-12-17T09:34:34.670725856Z)
+17:34:47 1797500087 avail=0 ready=0 pgReady=0 upTargets1=3 up0=NaN rate=21.5 5xxRatio=NaN p95=10.0ms pods[rfc4z=7.8 vtbm8=6.7 h7rts=6.9] alerts=... targetsAPI=3up/3 raw5xx=[none]
+   ALERT 17:35:02 KubePodNotReady -> pending (activeAt 2026-12-17T09:34:53.32841597Z)
+   ALERT 17:35:02 KubeDeploymentReplicasMismatch -> pending (activeAt 2026-12-17T09:34:53.32841597Z)
+   ALERT 17:35:02 ApiUnderReplicated -> pending (activeAt 2026-12-17T09:34:49.670725856Z)
+   ALERT 17:35:02 ApiUnavailable -> pending (activeAt 2026-12-17T09:34:49.670725856Z)
+17:35:02 1797500102 avail=0 ready=0 pgReady=0 upTargets1=3 up0=NaN rate=12.1 5xxRatio=NaN p95=9.8ms pods[rfc4z=4.7 vtbm8=3.6 h7rts=3.8] alerts=... targetsAPI=3up/3 raw5xx=[/venues/500=18 /reservations/500=9]
+   ALERT 17:35:17 ApiUnderReplicated -> firing (activeAt 2026-12-17T09:34:49.670725856Z)
+   ALERT 17:35:17 PostgresUnavailable -> firing (activeAt 2026-12-17T09:34:34.670725856Z)
+17:35:17 1797500117 avail=0 ready=0 pgReady=0 upTargets1=3 up0=NaN rate=1.8 5xxRatio=0.0000 p95=9.9ms pods[rfc4z=1.2 vtbm8=0.1 h7rts=0.4] alerts=... targetsAPI=3up/3 raw5xx=[/venues/500=18 /reservations/500=9]
+   ALERT 17:35:32 ApiUnavailable -> firing (activeAt 2026-12-17T09:34:49.670725856Z)
+17:35:32 1797500132 avail=0 ready=0 pgReady=0 upTargets1=3 up0=NaN rate=0.0 5xxRatio=NaN p95=NaNms pods[rfc4z=0.0 vtbm8=0.0 h7rts=0.0] alerts=... targetsAPI=3up/3 raw5xx=[/venues/500=18 /reservations/500=9]
+17:35:47 1797500147 avail=0 ready=0 pgReady=0 upTargets1=3 up0=NaN rate=0.0 5xxRatio=NaN p95=NaNms pods[rfc4z=0.0 vtbm8=0.0 h7rts=0.0] alerts=... targetsAPI=3up/3 raw5xx=[/venues/500=18 /reservations/500=9]
+17:36:02 1797500162 avail=0 ready=0 pgReady=0 upTargets1=3 up0=NaN rate=0.0 5xxRatio=NaN p95=NaNms pods[rfc4z=0.0 vtbm8=0.0 h7rts=0.0] alerts=... targetsAPI=3up/3 raw5xx=[/venues/500=18 /reservations/500=9]
+17:36:17 1797500177 avail=0 ready=0 pgReady=0 upTargets1=3 up0=NaN rate=0.0 5xxRatio=NaN p95=NaNms pods[rfc4z=0.0 vtbm8=0.0 h7rts=0.0] alerts=... targetsAPI=3up/3 raw5xx=[/venues/500=18 /reservations/500=9]
+17:36:32 1797500192 avail=0 ready=0 pgReady=0 upTargets1=3 up0=NaN rate=0.0 5xxRatio=NaN p95=NaNms pods[rfc4z=0.0 vtbm8=0.0 h7rts=0.0] alerts=... targetsAPI=3up/3 raw5xx=[/venues/500=18 /reservations/500=9]
+17:36:47 1797500207 avail=0 ready=0 pgReady=0 upTargets1=3 up0=NaN rate=0.0 5xxRatio=NaN p95=NaNms pods[rfc4z=0.0 vtbm8=0.0 h7rts=0.0] alerts=... targetsAPI=3up/3 raw5xx=[/venues/500=18 /reservations/500=9]
+17:37:02 1797500222 avail=0 ready=0 pgReady=0 upTargets1=3 up0=NaN rate=0.0 5xxRatio=NaN p95=NaNms pods[rfc4z=0.0 vtbm8=0.0 h7rts=0.0] alerts=... targetsAPI=3up/3 raw5xx=[/venues/500=18 /reservations/500=9]
+17:37:17 1797500237 avail=0 ready=0 pgReady=0 upTargets1=3 up0=NaN rate=0.0 5xxRatio=NaN p95=NaNms pods[rfc4z=0.0 vtbm8=0.0 h7rts=0.0] alerts=... targetsAPI=3up/3 raw5xx=[/venues/500=18 /reservations/500=9]
+   ALERT 17:37:32 KubeJobFailedvenue-report-29958336 -> pending (activeAt 2026-12-17T09:37:23.32841597Z)
+   ALERT 17:37:32 ReportJobFailedvenue-report-29958336 -> pending (activeAt 2026-12-17T09:37:19.670725856Z)
+17:37:32 1797500252 avail=0 ready=0 pgReady=0 upTargets1=3 up0=NaN rate=0.0 5xxRatio=NaN p95=NaNms pods[rfc4z=0.0 vtbm8=0.0 h7rts=0.0] alerts=... targetsAPI=3up/3 raw5xx=[/venues/500=18 /reservations/500=9]
+   ALERT 17:37:47 ReportJobFailedvenue-report-29958336 -> firing (activeAt 2026-12-17T09:37:19.670725856Z)
+17:37:47 1797500267 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=0.0 5xxRatio=NaN p95=NaNms pods[rfc4z=0.0 vtbm8=0.0 h7rts=0.0] alerts=... targetsAPI=3up/3 raw5xx=[/venues/500=18 /reservations/500=9]
+   ALERT 17:38:02 PostgresUnavailable -> resolved/gone
+   ALERT 17:38:02 KubePodNotReady -> resolved/gone
+   ALERT 17:38:02 KubeDeploymentReplicasMismatch -> resolved/gone
+   ALERT 17:38:02 ApiUnderReplicated -> resolved/gone
+   ALERT 17:38:02 ApiUnavailable -> resolved/gone
+17:38:02 1797500282 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=11.0 5xxRatio=0.0000 p95=14.1ms pods[rfc4z=5.5 vtbm8=2.8 h7rts=2.8] alerts=... targetsAPI=3up/3 raw5xx=[/venues/500=18 /reservations/500=9]
+17:38:17 1797500297 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=20.8 5xxRatio=0.0000 p95=13.3ms pods[rfc4z=8.5 vtbm8=6.2 h7rts=6.1] alerts=... targetsAPI=3up/3 raw5xx=[/venues/500=18 /reservations/500=9]
+17:38:32 1797500312 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=30.4 5xxRatio=0.0000 p95=10.9ms pods[rfc4z=11.9 vtbm8=9.1 h7rts=9.4] alerts=... targetsAPI=3up/3 raw5xx=[/venues/500=18 /reservations/500=9]
+17:38:47 1797500327 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=29.4 5xxRatio=0.0000 p95=9.9ms pods[rfc4z=9.9 vtbm8=9.6 h7rts=10.0] alerts=... targetsAPI=3up/3 raw5xx=[/venues/500=18 /reservations/500=9]
+17:39:02 1797500342 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=29.1 5xxRatio=0.0000 p95=12.0ms pods[rfc4z=9.8 vtbm8=9.4 h7rts=9.9] alerts=... targetsAPI=3up/3 raw5xx=[/venues/500=18 /reservations/500=9]
+   ALERT 17:39:17 KubeJobFailedvenue-report-29958336 -> resolved/gone
+   ALERT 17:39:17 ReportJobFailedvenue-report-29958336 -> resolved/gone
+17:39:17 1797500357 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=29.4 5xxRatio=0.0000 p95=13.7ms pods[rfc4z=9.6 vtbm8=9.5 h7rts=10.3] alerts=- targetsAPI=3up/3 raw5xx=[/venues/500=18 /reservations/500=9]
+17:39:32 1797500372 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=29.1 5xxRatio=0.0000 p95=13.2ms pods[rfc4z=9.1 vtbm8=9.4 h7rts=10.6] alerts=- targetsAPI=3up/3 raw5xx=[/venues/500=18 /reservations/500=9]
+17:39:47 1797500387 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=26.0 5xxRatio=0.0000 p95=9.9ms pods[rfc4z=8.9 vtbm8=7.9 h7rts=9.3] alerts=- targetsAPI=3up/3 raw5xx=[/venues/500=18 /reservations/500=9]
+17:40:02 1797500402 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=17.6 5xxRatio=0.0000 p95=9.9ms pods[rfc4z=6.4 vtbm8=5.0 h7rts=6.2] alerts=- targetsAPI=3up/3 raw5xx=[/venues/500=18 /reservations/500=9]
+17:40:17 1797500417 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=7.9 5xxRatio=0.0000 p95=9.8ms pods[rfc4z=3.5 vtbm8=1.9 h7rts=2.5] alerts=- targetsAPI=3up/3 raw5xx=[/venues/500=18 /reservations/500=9]
+17:40:32 1797500432 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=1.5 5xxRatio=0.0000 p95=12.8ms pods[rfc4z=0.7 vtbm8=0.2 h7rts=0.6] alerts=- targetsAPI=3up/3 raw5xx=[/venues/500=18 /reservations/500=9]
+17:40:47 1797500447 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=0.0 5xxRatio=NaN p95=NaNms pods[rfc4z=0.0 vtbm8=0.0 h7rts=0.0] alerts=- targetsAPI=3up/3 raw5xx=[/venues/500=18 /reservations/500=9]
+17:41:02 1797500462 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=0.0 5xxRatio=NaN p95=NaNms pods[rfc4z=0.0 vtbm8=0.0 h7rts=0.0] alerts=- targetsAPI=3up/3 raw5xx=[/venues/500=18 /reservations/500=9]
+17:41:17 1797500477 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=0.0 5xxRatio=NaN p95=NaNms pods[rfc4z=0.0 vtbm8=0.0 h7rts=0.0] alerts=- targetsAPI=3up/3 raw5xx=[/venues/500=18 /reservations/500=9]
+17:41:32 1797500492 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=0.0 5xxRatio=NaN p95=NaNms pods[rfc4z=0.0 vtbm8=0.0 h7rts=0.0] alerts=- targetsAPI=3up/3 raw5xx=[/venues/500=18 /reservations/500=9]
+17:41:47 1797500507 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=0.0 5xxRatio=NaN p95=NaNms pods[rfc4z=0.0 vtbm8=0.0 h7rts=0.0] alerts=- targetsAPI=3up/3 raw5xx=[/venues/500=18 /reservations/500=9]
+17:42:02 1797500522 avail=3 ready=3 pgReady=1 upTargets1=3 up0=NaN rate=0.0 5xxRatio=NaN p95=NaNms pods[rfc4z=0.0 vtbm8=0.0 h7rts=0.0] alerts=- targetsAPI=3up/3 raw5xx=[/venues/500=18 /reservations/500=9]
+
+$ kubectl -n venue-booking get job   # failed report Job from the outage
+Backoff Limit:               0
+Start Time:                  Thu, 17 Dec 2026 17:36:00 +0800
+Pods Statuses:               0 Active (0 Ready) / 0 Succeeded / 1 Failed
+  Type     Reason                Age    From            Message
+  Warning  BackoffLimitExceeded  103s   job-controller  Job has reached the specified backoff limit
+  cause: Error: getaddrinfo EAI_AGAIN postgres
+      at GetAddrInfoReqWrap.onlookupall [as oncomplete] (node:dns:122:26) {
+    errno: -3001,
+    code: 'EAI_AGAIN',
+    syscall: 'getaddrinfo',
+    hostname: 'postgres'
+  }
+}
+failed job deleted 17:38:54 1797500334
+job.batch "venue-report-29958336" deleted from venue-booking namespace
+
+$ kubectl -n venue-booking get job   # now
+NAME                           STATUS     COMPLETIONS   DURATION   AGE
+venue-report-29958340          Complete   1/1           3s         4m26s
+venue-report-29958342          Complete   1/1           2s         2m26s
+venue-report-29958344          Complete   1/1           3s         26s
+venue-report-manual-51-9471e   Complete   1/1           3s         30m
+
+=================== Prometheus queries (instant + ranges + alert transitions) ===================
+== Section 1: instant queries before / during / after, with time ==
+
+--- before (17:34:00) epoch 1797500040 ---
+$ promql: sum(rate(http_server_request_duration_count{namespace="venue-booking",service="api",http_response_status_code=~"5.."}[1m])) / sum(rate(http_server_request_duration_count{namespace="venue-booking",service="api"}[1m])) @1797500040
+(empty)
+$ promql: sum by (http_route, http_response_status_code) (http_server_request_duration_count{namespace="venue-booking",service="api",http_response_status_code=~"5.."}) @1797500040
+(empty)
+
+--- during (17:35:30) epoch 1797500130 ---
+$ promql: sum(rate(http_server_request_duration_count{namespace="venue-booking",service="api",http_response_status_code=~"5.."}[1m])) / sum(rate(http_server_request_duration_count{namespace="venue-booking",service="api"}[1m])) @1797500130
+{} NaN
+$ promql: sum by (http_route, http_response_status_code) (http_server_request_duration_count{namespace="venue-booking",service="api",http_response_status_code=~"5.."}) @1797500130
+{http_response_status_code=500,http_route=/venues} 18
+{http_response_status_code=500,http_route=/reservations} 9
+
+--- during-late (17:37:00) epoch 1797500220 ---
+$ promql: sum(rate(http_server_request_duration_count{namespace="venue-booking",service="api",http_response_status_code=~"5.."}[1m])) / sum(rate(http_server_request_duration_count{namespace="venue-booking",service="api"}[1m])) @1797500220
+{} NaN
+$ promql: sum by (http_route, http_response_status_code) (http_server_request_duration_count{namespace="venue-booking",service="api",http_response_status_code=~"5.."}) @1797500220
+{http_response_status_code=500,http_route=/venues} 18
+{http_response_status_code=500,http_route=/reservations} 9
+
+--- after (17:38:30) epoch 1797500310 ---
+$ promql: sum(rate(http_server_request_duration_count{namespace="venue-booking",service="api",http_response_status_code=~"5.."}[1m])) / sum(rate(http_server_request_duration_count{namespace="venue-booking",service="api"}[1m])) @1797500310
+{} 0
+$ promql: sum by (http_route, http_response_status_code) (http_server_request_duration_count{namespace="venue-booking",service="api",http_response_status_code=~"5.."}) @1797500310
+{http_response_status_code=500,http_route=/venues} 18
+{http_response_status_code=500,http_route=/reservations} 9
+
+--- end (17:42:00) epoch 1797500520 ---
+$ promql: sum(rate(http_server_request_duration_count{namespace="venue-booking",service="api",http_response_status_code=~"5.."}[1m])) / sum(rate(http_server_request_duration_count{namespace="venue-booking",service="api"}[1m])) @1797500520
+{} NaN
+$ promql: sum by (http_route, http_response_status_code) (http_server_request_duration_count{namespace="venue-booking",service="api",http_response_status_code=~"5.."}) @1797500520
+{http_response_status_code=500,http_route=/venues} 18
+{http_response_status_code=500,http_route=/reservations} 9
+
+== Section 2: ranges ==
+
+$ promql(query_range 1797499980..1797500550 step 15s): kube_statefulset_status_replicas_ready{statefulset="postgres"}
+{instance=10.244.0.25:8080,namespace=venue-booking,pod=kps-kube-state-metrics-dc46747f8-2g7rk,statefulset=postgres} 17:33:00=1.00 17:33:15=1.00 17:33:30=1.00 17:33:45=1.00 17:34:00=1.00 17:34:15=1.00 17:34:30=0.00 17:34:45=0.00 17:35:00=0.00 17:35:15=0.00 17:35:30=0.00 17:35:45=0.00 17:36:00=0.00 17:36:15=0.00 17:36:30=0.00 17:36:45=0.00 17:37:00=0.00 17:37:15=0.00 17:37:30=0.00 17:37:45=1.00 17:38:00=1.00 17:38:15=1.00 17:38:30=1.00 17:38:45=1.00 17:39:00=1.00 17:39:15=1.00 17:39:30=1.00 17:39:45=1.00 17:40:00=1.00 17:40:15=1.00 17:40:30=1.00 17:40:45=1.00 17:41:00=1.00 17:41:15=1.00 17:41:30=1.00 17:41:45=1.00 17:42:00=1.00 17:42:15=1.00 17:42:30=1.00
+
+$ promql(query_range 1797499980..1797500550 step 15s): kube_deployment_status_replicas_ready{deployment="api"}
+{deployment=api,instance=10.244.0.25:8080,namespace=venue-booking,pod=kps-kube-state-metrics-dc46747f8-2g7rk} 17:33:00=3.00 17:33:15=3.00 17:33:30=3.00 17:33:45=3.00 17:34:00=3.00 17:34:15=3.00 17:34:30=3.00 17:34:45=0.00 17:35:00=0.00 17:35:15=0.00 17:35:30=0.00 17:35:45=0.00 17:36:00=0.00 17:36:15=0.00 17:36:30=0.00 17:36:45=0.00 17:37:00=0.00 17:37:15=0.00 17:37:30=0.00 17:37:45=3.00 17:38:00=3.00 17:38:15=3.00 17:38:30=3.00 17:38:45=3.00 17:39:00=3.00 17:39:15=3.00 17:39:30=3.00 17:39:45=3.00 17:40:00=3.00 17:40:15=3.00 17:40:30=3.00 17:40:45=3.00 17:41:00=3.00 17:41:15=3.00 17:41:30=3.00 17:41:45=3.00 17:42:00=3.00 17:42:15=3.00 17:42:30=3.00
+
+$ promql(query_range 1797499980..1797500550 step 15s): kube_deployment_status_replicas_available{deployment="api"}
+{deployment=api,instance=10.244.0.25:8080,namespace=venue-booking,pod=kps-kube-state-metrics-dc46747f8-2g7rk} 17:33:00=3.00 17:33:15=3.00 17:33:30=3.00 17:33:45=3.00 17:34:00=3.00 17:34:15=3.00 17:34:30=3.00 17:34:45=0.00 17:35:00=0.00 17:35:15=0.00 17:35:30=0.00 17:35:45=0.00 17:36:00=0.00 17:36:15=0.00 17:36:30=0.00 17:36:45=0.00 17:37:00=0.00 17:37:15=0.00 17:37:30=0.00 17:37:45=3.00 17:38:00=3.00 17:38:15=3.00 17:38:30=3.00 17:38:45=3.00 17:39:00=3.00 17:39:15=3.00 17:39:30=3.00 17:39:45=3.00 17:40:00=3.00 17:40:15=3.00 17:40:30=3.00 17:40:45=3.00 17:41:00=3.00 17:41:15=3.00 17:41:30=3.00 17:41:45=3.00 17:42:00=3.00 17:42:15=3.00 17:42:30=3.00
+
+$ promql(query_range 1797499980..1797500550 step 15s): count(up{namespace="venue-booking",service="api"}==1)
+{} 17:33:00=3.00 17:33:15=3.00 17:33:30=3.00 17:33:45=3.00 17:34:00=3.00 17:34:15=3.00 17:34:30=3.00 17:34:45=3.00 17:35:00=3.00 17:35:15=3.00 17:35:30=3.00 17:35:45=3.00 17:36:00=3.00 17:36:15=3.00 17:36:30=3.00 17:36:45=3.00 17:37:00=3.00 17:37:15=3.00 17:37:30=3.00 17:37:45=3.00 17:38:00=3.00 17:38:15=3.00 17:38:30=3.00 17:38:45=3.00 17:39:00=3.00 17:39:15=3.00 17:39:30=3.00 17:39:45=3.00 17:40:00=3.00 17:40:15=3.00 17:40:30=3.00 17:40:45=3.00 17:41:00=3.00 17:41:15=3.00 17:41:30=3.00 17:41:45=3.00 17:42:00=3.00 17:42:15=3.00 17:42:30=3.00
+
+$ promql(query_range 1797500040..1797500310 step 15s): up{namespace="venue-booking",service="api"}
+{instance=10.244.0.77:9464,namespace=venue-booking,pod=api-754f995cc7-vtbm8} 17:34:00=1.00 17:34:15=1.00 17:34:30=1.00 17:34:45=1.00 17:35:00=1.00 17:35:15=1.00 17:35:30=1.00 17:35:45=1.00 17:36:00=1.00 17:36:15=1.00 17:36:30=1.00 17:36:45=1.00 17:37:00=1.00 17:37:15=1.00 17:37:30=1.00 17:37:45=1.00 17:38:00=1.00 17:38:15=1.00 17:38:30=1.00
+{instance=10.244.0.80:9464,namespace=venue-booking,pod=api-754f995cc7-rfc4z} 17:34:00=1.00 17:34:15=1.00 17:34:30=1.00 17:34:45=1.00 17:35:00=1.00 17:35:15=1.00 17:35:30=1.00 17:35:45=1.00 17:36:00=1.00 17:36:15=1.00 17:36:30=1.00 17:36:45=1.00 17:37:00=1.00 17:37:15=1.00 17:37:30=1.00 17:37:45=1.00 17:38:00=1.00 17:38:15=1.00 17:38:30=1.00
+{instance=10.244.0.93:9464,namespace=venue-booking,pod=api-754f995cc7-h7rts} 17:34:00=1.00 17:34:15=1.00 17:34:30=1.00 17:34:45=1.00 17:35:00=1.00 17:35:15=1.00 17:35:30=1.00 17:35:45=1.00 17:36:00=1.00 17:36:15=1.00 17:36:30=1.00 17:36:45=1.00 17:37:00=1.00 17:37:15=1.00 17:37:30=1.00 17:37:45=1.00 17:38:00=1.00 17:38:15=1.00 17:38:30=1.00
+
+$ promql(query_range 1797500040..1797500310 step 15s): kube_pod_container_status_ready{namespace="venue-booking",pod=~"api-.*"}
+{instance=10.244.0.25:8080,namespace=venue-booking,pod=api-754f995cc7-h7rts} 17:34:00=1.00 17:34:15=1.00 17:34:30=1.00 17:34:45=0.00 17:35:00=0.00 17:35:15=0.00 17:35:30=0.00 17:35:45=0.00 17:36:00=0.00 17:36:15=0.00 17:36:30=0.00 17:36:45=0.00 17:37:00=0.00 17:37:15=0.00 17:37:30=0.00 17:37:45=1.00 17:38:00=1.00 17:38:15=1.00 17:38:30=1.00
+{instance=10.244.0.25:8080,namespace=venue-booking,pod=api-754f995cc7-rfc4z} 17:34:00=1.00 17:34:15=1.00 17:34:30=1.00 17:34:45=0.00 17:35:00=0.00 17:35:15=0.00 17:35:30=0.00 17:35:45=0.00 17:36:00=0.00 17:36:15=0.00 17:36:30=0.00 17:36:45=0.00 17:37:00=0.00 17:37:15=0.00 17:37:30=0.00 17:37:45=1.00 17:38:00=1.00 17:38:15=1.00 17:38:30=1.00
+{instance=10.244.0.25:8080,namespace=venue-booking,pod=api-754f995cc7-vtbm8} 17:34:00=1.00 17:34:15=1.00 17:34:30=1.00 17:34:45=0.00 17:35:00=0.00 17:35:15=0.00 17:35:30=0.00 17:35:45=0.00 17:36:00=0.00 17:36:15=0.00 17:36:30=0.00 17:36:45=0.00 17:37:00=0.00 17:37:15=0.00 17:37:30=0.00 17:37:45=1.00 17:38:00=1.00 17:38:15=1.00 17:38:30=1.00
+
+$ promql(query_range 1797500040..1797500310 step 15s): kube_endpoint_address{namespace="venue-booking",endpoint="api"}
+
+$ promql(query_range 1797499980..1797500550 step 15s): sum(rate(http_server_request_duration_count{namespace="venue-booking",service="api"}[1m]))
+{} 17:33:00=27.91 17:33:15=29.40 17:33:30=29.22 17:33:45=29.60 17:34:00=29.38 17:34:15=29.22 17:34:30=29.47 17:34:45=21.47 17:35:00=12.09 17:35:15=1.76 17:35:30=0.00 17:35:45=0.00 17:36:00=0.00 17:36:15=0.00 17:36:30=0.00 17:36:45=0.00 17:37:00=0.00 17:37:15=0.00 17:37:30=0.00 17:37:45=0.00 17:38:00=10.98 17:38:15=20.80 17:38:30=30.44 17:38:45=29.42 17:39:00=29.09 17:39:15=29.38 17:39:30=29.13 17:39:45=26.02 17:40:00=17.62 17:40:15=7.91 17:40:30=1.53 17:40:45=0.00 17:41:00=0.00 17:41:15=0.00 17:41:30=0.00 17:41:45=0.00 17:42:00=0.00 17:42:15=0.00 17:42:30=0.00
+
+$ promql(query_range 1797499980..1797500550 step 15s): sum by(pod)(rate(http_server_request_duration_count{namespace="venue-booking",service="api"}[1m]))
+{pod=api-754f995cc7-h7rts} 17:33:00=8.71 17:33:15=9.18 17:33:30=9.18 17:33:45=9.42 17:34:00=10.00 17:34:15=9.89 17:34:30=9.93 17:34:45=6.91 17:35:00=3.82 17:35:15=0.42 17:35:30=0.00 17:35:45=0.00 17:36:00=0.00 17:36:15=0.00 17:36:30=0.00 17:36:45=0.00 17:37:00=0.00 17:37:15=0.00 17:37:30=0.00 17:37:45=0.00 17:38:00=2.76 17:38:15=6.11 17:38:30=9.44 17:38:45=9.96 17:39:00=9.87 17:39:15=10.27 17:39:30=10.64 17:39:45=9.27 17:40:00=6.16 17:40:15=2.51 17:40:30=0.62 17:40:45=0.00 17:41:00=0.00 17:41:15=0.00 17:41:30=0.00 17:41:45=0.00 17:42:00=0.00 17:42:15=0.00 17:42:30=0.00
+{pod=api-754f995cc7-rfc4z} 17:33:00=9.76 17:33:15=10.71 17:33:30=10.60 17:33:45=10.13 17:34:00=9.38 17:34:15=9.27 17:34:30=9.56 17:34:45=7.84 17:35:00=4.71 17:35:15=1.22 17:35:30=0.00 17:35:45=0.00 17:36:00=0.00 17:36:15=0.00 17:36:30=0.00 17:36:45=0.00 17:37:00=0.00 17:37:15=0.00 17:37:30=0.00 17:37:45=0.00 17:38:00=5.47 17:38:15=8.53 17:38:30=11.93 17:38:45=9.89 17:39:00=9.82 17:39:15=9.60 17:39:30=9.13 17:39:45=8.89 17:40:00=6.42 17:40:15=3.47 17:40:30=0.71 17:40:45=0.00 17:41:00=0.00 17:41:15=0.00 17:41:30=0.00 17:41:45=0.00 17:42:00=0.00 17:42:15=0.00 17:42:30=0.00
+{pod=api-754f995cc7-vtbm8} 17:33:00=9.44 17:33:15=9.51 17:33:30=9.44 17:33:45=10.04 17:34:00=10.00 17:34:15=10.07 17:34:30=9.98 17:34:45=6.71 17:35:00=3.56 17:35:15=0.11 17:35:30=0.00 17:35:45=0.00 17:36:00=0.00 17:36:15=0.00 17:36:30=0.00 17:36:45=0.00 17:37:00=0.00 17:37:15=0.00 17:37:30=0.00 17:37:45=0.00 17:38:00=2.76 17:38:15=6.16 17:38:30=9.07 17:38:45=9.58 17:39:00=9.40 17:39:15=9.51 17:39:30=9.36 17:39:45=7.87 17:40:00=5.04 17:40:15=1.93 17:40:30=0.20 17:40:45=0.00 17:41:00=0.00 17:41:15=0.00 17:41:30=0.00 17:41:45=0.00 17:42:00=0.00 17:42:15=0.00 17:42:30=0.00
+
+$ promql(query_range 1797499980..1797500550 step 15s): sum by(http_response_status_code)(rate(http_server_request_duration_count{namespace="venue-booking",service="api"}[1m]))
+{http_response_status_code=200} 17:33:00=16.78 17:33:15=17.69 17:33:30=17.60 17:33:45=17.69 17:34:00=17.53 17:34:15=17.64 17:34:30=17.64 17:34:45=12.89 17:35:00=7.16 17:35:15=1.07 17:35:30=0.00 17:35:45=0.00 17:36:00=0.00 17:36:15=0.00 17:36:30=0.00 17:36:45=0.00 17:37:00=0.00 17:37:15=0.00 17:37:30=0.00 17:37:45=0.00 17:38:00=6.58 17:38:15=12.40 17:38:30=18.36 17:38:45=17.58 17:39:00=17.51 17:39:15=17.49 17:39:30=17.44 17:39:45=15.60 17:40:00=10.60 17:40:15=4.84 17:40:30=0.93 17:40:45=0.00 17:41:00=0.00 17:41:15=0.00 17:41:30=0.00 17:41:45=0.00 17:42:00=0.00 17:42:15=0.00 17:42:30=0.00
+{http_response_status_code=201} 17:33:00=8.24 17:33:15=8.82 17:33:30=8.71 17:33:45=8.96 17:34:00=8.84 17:34:15=8.69 17:34:30=8.91 17:34:45=6.44 17:35:00=3.69 17:35:15=0.49 17:35:30=0.00 17:35:45=0.00 17:36:00=0.00 17:36:15=0.00 17:36:30=0.00 17:36:45=0.00 17:37:00=0.00 17:37:15=0.00 17:37:30=0.00 17:37:45=0.00 17:38:00=3.27 17:38:15=6.36 17:38:30=8.98 17:38:45=8.89 17:39:00=8.62 17:39:15=9.02 17:39:30=8.80 17:39:45=7.87 17:40:00=5.27 17:40:15=2.31 17:40:30=0.42 17:40:45=0.00 17:41:00=0.00 17:41:15=0.00 17:41:30=0.00 17:41:45=0.00 17:42:00=0.00 17:42:15=0.00 17:42:30=0.00
+{http_response_status_code=202} 17:33:00=0.00 17:33:15=0.00 17:33:30=0.00 17:33:45=0.00 17:34:00=0.00 17:34:15=0.00 17:34:30=0.00 17:34:45=0.00 17:35:00=0.00 17:35:15=0.00 17:35:30=0.00 17:35:45=0.00 17:36:00=0.00 17:36:15=0.00 17:36:30=0.00 17:36:45=0.00 17:37:00=0.00 17:37:15=0.00 17:37:30=0.00 17:37:45=0.00 17:38:00=0.00 17:38:15=0.00 17:38:30=0.00 17:38:45=0.00 17:39:00=0.00 17:39:15=0.00 17:39:30=0.00 17:39:45=0.00 17:40:00=0.00 17:40:15=0.00 17:40:30=0.00 17:40:45=0.00 17:41:00=0.00 17:41:15=0.00 17:41:30=0.00 17:41:45=0.00 17:42:00=0.00 17:42:15=0.00 17:42:30=0.00
+{http_response_status_code=409} 17:33:00=2.89 17:33:15=2.89 17:33:30=2.91 17:33:45=2.96 17:34:00=3.00 17:34:15=2.89 17:34:30=2.91 17:34:45=2.13 17:35:00=1.24 17:35:15=0.20 17:35:30=0.00 17:35:45=0.00 17:36:00=0.00 17:36:15=0.00 17:36:30=0.00 17:36:45=0.00 17:37:00=0.00 17:37:15=0.00 17:37:30=0.00 17:37:45=0.00 17:38:00=1.13 17:38:15=2.04 17:38:30=3.11 17:38:45=2.96 17:39:00=2.96 17:39:15=2.87 17:39:30=2.89 17:39:45=2.56 17:40:00=1.76 17:40:15=0.76 17:40:30=0.18 17:40:45=0.00 17:41:00=0.00 17:41:15=0.00 17:41:30=0.00 17:41:45=0.00 17:42:00=0.00 17:42:15=0.00 17:42:30=0.00
+{http_response_status_code=500} 17:35:15=0.00 17:35:30=0.00 17:35:45=0.00 17:36:00=0.00 17:36:15=0.00 17:36:30=0.00 17:36:45=0.00 17:37:00=0.00 17:37:15=0.00 17:37:30=0.00 17:37:45=0.00 17:38:00=0.00 17:38:15=0.00 17:38:30=0.00 17:38:45=0.00 17:39:00=0.00 17:39:15=0.00 17:39:30=0.00 17:39:45=0.00 17:40:00=0.00 17:40:15=0.00 17:40:30=0.00 17:40:45=0.00 17:41:00=0.00 17:41:15=0.00 17:41:30=0.00 17:41:45=0.00 17:42:00=0.00 17:42:15=0.00 17:42:30=0.00
+
+$ promql(query_range 1797499980..1797500550 step 15s): histogram_quantile(0.95, sum by(le)(rate(http_server_request_duration_bucket{namespace="venue-booking",service="api"}[1m])))
+{} 17:33:00=0.01 17:33:15=0.01 17:33:30=0.01 17:33:45=0.01 17:34:00=0.01 17:34:15=0.01 17:34:30=0.01 17:34:45=0.01 17:35:00=0.01 17:35:15=0.01 17:35:30=NaN 17:35:45=NaN 17:36:00=NaN 17:36:15=NaN 17:36:30=NaN 17:36:45=NaN 17:37:00=NaN 17:37:15=NaN 17:37:30=NaN 17:37:45=NaN 17:38:00=0.01 17:38:15=0.01 17:38:30=0.01 17:38:45=0.01 17:39:00=0.01 17:39:15=0.01 17:39:30=0.01 17:39:45=0.01 17:40:00=0.01 17:40:15=0.01 17:40:30=0.01 17:40:45=NaN 17:41:00=NaN 17:41:15=NaN 17:41:30=NaN 17:41:45=NaN 17:42:00=NaN 17:42:15=NaN 17:42:30=NaN
+
+$ promql(query_range 1797499980..1797500550 step 15s): sum(rate(http_server_request_duration_count{namespace="venue-booking",service="api",http_response_status_code=~"5.."}[1m]))
+{} 17:35:15=0.00 17:35:30=0.00 17:35:45=0.00 17:36:00=0.00 17:36:15=0.00 17:36:30=0.00 17:36:45=0.00 17:37:00=0.00 17:37:15=0.00 17:37:30=0.00 17:37:45=0.00 17:38:00=0.00 17:38:15=0.00 17:38:30=0.00 17:38:45=0.00 17:39:00=0.00 17:39:15=0.00 17:39:30=0.00 17:39:45=0.00 17:40:00=0.00 17:40:15=0.00 17:40:30=0.00 17:40:45=0.00 17:41:00=0.00 17:41:15=0.00 17:41:30=0.00 17:41:45=0.00 17:42:00=0.00 17:42:15=0.00 17:42:30=0.00
+
+$ promql(query_range 1797499980..1797500550 step 15s): sum(rate(http_server_request_duration_count{namespace="venue-booking",service="api",http_response_status_code=~"5.."}[1m])) / sum(rate(http_server_request_duration_count{namespace="venue-booking",service="api"}[1m]))
+{} 17:35:15=0.00 17:35:30=NaN 17:35:45=NaN 17:36:00=NaN 17:36:15=NaN 17:36:30=NaN 17:36:45=NaN 17:37:00=NaN 17:37:15=NaN 17:37:30=NaN 17:37:45=NaN 17:38:00=0.00 17:38:15=0.00 17:38:30=0.00 17:38:45=0.00 17:39:00=0.00 17:39:15=0.00 17:39:30=0.00 17:39:45=0.00 17:40:00=0.00 17:40:15=0.00 17:40:30=0.00 17:40:45=NaN 17:41:00=NaN 17:41:15=NaN 17:41:30=NaN 17:41:45=NaN 17:42:00=NaN 17:42:15=NaN 17:42:30=NaN
+
+$ promql(query_range 1797499980..1797500550 step 15s): sum by (http_route, http_response_status_code) (http_server_request_duration_count{namespace="venue-booking",service="api",http_response_status_code=~"5.."})
+{http_response_status_code=500,http_route=/reservations} 17:35:00=9.00 17:35:15=9.00 17:35:30=9.00 17:35:45=9.00 17:36:00=9.00 17:36:15=9.00 17:36:30=9.00 17:36:45=9.00 17:37:00=9.00 17:37:15=9.00 17:37:30=9.00 17:37:45=9.00 17:38:00=9.00 17:38:15=9.00 17:38:30=9.00 17:38:45=9.00 17:39:00=9.00 17:39:15=9.00 17:39:30=9.00 17:39:45=9.00 17:40:00=9.00 17:40:15=9.00 17:40:30=9.00 17:40:45=9.00 17:41:00=9.00 17:41:15=9.00 17:41:30=9.00 17:41:45=9.00 17:42:00=9.00 17:42:15=9.00 17:42:30=9.00
+{http_response_status_code=500,http_route=/venues} 17:35:00=18.00 17:35:15=18.00 17:35:30=18.00 17:35:45=18.00 17:36:00=18.00 17:36:15=18.00 17:36:30=18.00 17:36:45=18.00 17:37:00=18.00 17:37:15=18.00 17:37:30=18.00 17:37:45=18.00 17:38:00=18.00 17:38:15=18.00 17:38:30=18.00 17:38:45=18.00 17:39:00=18.00 17:39:15=18.00 17:39:30=18.00 17:39:45=18.00 17:40:00=18.00 17:40:15=18.00 17:40:30=18.00 17:40:45=18.00 17:41:00=18.00 17:41:15=18.00 17:41:30=18.00 17:41:45=18.00 17:42:00=18.00 17:42:15=18.00 17:42:30=18.00
+
+== Section 3: alert state transitions (ALERTS, evaluated every 15 s; times = first/last 15s sample in the state) ==
+ApiUnavailable firing : first 17:35:30 last 17:37:45 (10 samples)
+ApiUnavailable pending : first 17:35:00 last 17:35:15 (2 samples)
+ApiUnderReplicated firing : first 17:35:15 last 17:37:45 (11 samples)
+ApiUnderReplicated pending : first 17:35:00 last 17:35:00 (1 samples)
+PostgresUnavailable firing : first 17:35:15 last 17:37:45 (11 samples)
+PostgresUnavailable pending : first 17:34:45 last 17:35:00 (2 samples)
+ReportJobFailed firing venue-report-29958336: first 17:37:45 last 17:39:00 (6 samples)
+ReportJobFailed pending venue-report-29958336: first 17:37:30 last 17:37:30 (1 samples)
+ApiHigh5xx series in window: none (never pending)
+
+== other (built-in) venue-booking alerts that fired, for context ==
+KubeDeploymentReplicasMismatch pending: first 17:35:00 last 17:37:45
+KubeJobFailed pending: first 17:37:30 last 17:39:00
+KubePodNotReady pending: first 17:35:00 last 17:37:45
+KubePodNotReady pending: first 17:35:00 last 17:37:45
+KubePodNotReady pending: first 17:35:00 last 17:37:45
+
+$ kubectl -n venue-load get job venue-load -o jsonpath=start/completion/reason
+2026-12-17T09:31:46Z  BackoffLimitExceeded BackoffLimitExceeded
+(k6 exits 99 when thresholds fail; the Job reports Failed because backoffLimit is 0. Expected.)
+
+$ kubectl -n venue-load logs job/venue-load | tail -48
+
+  █ THRESHOLDS 
+
+    checks
+    ✗ 'rate>0.99' rate=94.36%
+
+    http_req_duration
+    ✓ 'p(95)<1000' p(95)=10.93ms
+
+    http_req_failed
+    ✗ 'rate<0.01' rate=5.63%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 8158   16.988351/s
+    checks_succeeded...: 94.36% 7698 out of 8158
+    checks_failed......: 5.63%  460 out of 8158
+
+    ✗ venues listed
+      ↳  90% — ✓ 2306 / ✗ 232
+    ✗ booking created
+      ↳  91% — ✓ 2310 / ✗ 228
+    ✓ repeat conflicts
+    ✓ booking cancelled
+
+    HTTP
+    http_req_duration..............: avg=21.11ms min=0s       med=5.63ms max=5s     p(90)=9.44ms p(95)=10.93ms
+      { expected_response:true }...: avg=5.82ms  min=848.02µs med=5.8ms  max=78.7ms p(90)=9.52ms p(95)=10.89ms
+    http_req_failed................: 5.63%  460 out of 8159
+    http_reqs......................: 8159   16.990434/s
+
+    EXECUTION
+    iteration_duration.............: avg=1.6s    min=1.01s    med=1.02s  max=11s    p(90)=1.04s  p(95)=6s     
+    iterations.....................: 2538   5.285172/s
+    vus............................: 1      min=1           max=9
+    vus_max........................: 9      min=9           max=9
+
+    NETWORK
+    data_received..................: 6.7 MB 14 kB/s
+    data_sent......................: 1.5 MB 3.2 kB/s
+
+
+
+
+running (8m00.2s), 0/9 VUs, 2538 complete and 0 interrupted iterations
+default ✓ [ 100% ] 0/9 VUs  8m0s
+time="2026-12-17T09:39:48Z" level=error msg="thresholds on metrics 'checks, http_req_failed' have been crossed"
+
+$ k6 "Request Failed" warnings by type and 30 s bucket (UTC+8; time= in the log is UTC)   # bun script over kubectl logs
+total warnings: 454 = timeout 279 + connection refused 175; k6 http_req_failed 460, so 6 more were non-2xx/expected statuses (5xx)
+17:34:30  timeout=45 refused=26
+17:35:00  timeout=46 refused=30
+17:35:30  timeout=45 refused=30
+17:36:00  timeout=43 refused=28
+17:36:30  timeout=47 refused=27
+17:37:00  timeout=46 refused=30
+17:37:30  timeout=7 refused=4
+
+$ first two warnings of each kind
+time="2026-12-17T09:34:30Z" level=warning msg="Request Failed" error="Get \"http://api.venue-booking:3000/api/venues\": request timeout"
+time="2026-12-17T09:34:30Z" level=warning msg="Request Failed" error="Get \"http://api.venue-booking:3000/api/venues\": request timeout"
+time="2026-12-17T09:34:40Z" level=warning msg="Request Failed" error="Post \"http://api.venue-booking:3000/api/reservations\": dial tcp 10.99.255.58:3000: connect: connection refused"
+time="2026-12-17T09:34:40Z" level=warning msg="Request Failed" error="Post \"http://api.venue-booking:3000/api/reservations\": dial tcp 10.99.255.58:3000: connect: connection refused"
+
+$ kubectl get events -n venue-booking --sort-by=.lastTimestamp | grep -E "postgres|Unhealthy|api-"
+23m         Warning   Unhealthy              pod/api-754f995cc7-dw74f                 Readiness probe failed: Get "http://10.244.0.79:3000/api/health": dial tcp 10.244.0.79:3000: connect: connection refused
+10m         Normal    Killing                pod/postgres-0                           Stopping container postgres
+10m         Normal    SuccessfulDelete       statefulset/postgres                     Delete Pod postgres-0 in StatefulSet postgres successful
+8m20s       Warning   Unhealthy              pod/api-754f995cc7-h7rts                 Readiness probe failed: Get "http://10.244.0.93:3000/api/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+8m20s       Warning   Unhealthy              pod/api-754f995cc7-rfc4z                 Readiness probe failed: Get "http://10.244.0.80:3000/api/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+8m19s       Warning   Unhealthy              pod/api-754f995cc7-vtbm8                 Readiness probe failed: Get "http://10.244.0.77:3000/api/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+8m6s        Warning   Unhealthy              pod/api-754f995cc7-h7rts                 Readiness probe failed: HTTP probe failed with statuscode: 503
+8m6s        Warning   Unhealthy              pod/api-754f995cc7-rfc4z                 Readiness probe failed: HTTP probe failed with statuscode: 503
+8m5s        Warning   Unhealthy              pod/api-754f995cc7-vtbm8                 Readiness probe failed: HTTP probe failed with statuscode: 503
+7m16s       Warning   BackoffLimitExceeded   job/venue-report-29958336                Job has reached the specified backoff limit
+6m56s       Normal    Scheduled              pod/postgres-0                           Successfully assigned venue-booking/postgres-0 to minikube
+6m56s       Normal    SuccessfulCreate       statefulset/postgres                     Create Pod postgres-0 in StatefulSet postgres successful
+6m55s       Normal    Pulled                 pod/postgres-0                           Container image "postgres:18.7-alpine3.24" already present on machine and can be accessed by the pod
+6m55s       Normal    Created                pod/postgres-0                           Container created
+6m55s       Normal    Started                pod/postgres-0                           Container started

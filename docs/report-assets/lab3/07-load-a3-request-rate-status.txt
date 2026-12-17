@@ -1,0 +1,44 @@
+# Captured 2026-12-17 17:13:24 UTC+8 (epoch 1797498805)
+Mid-plateau instant queries at epoch 1797498537 (17:08:57 UTC+8), [1m] windows.
+
+$ promql: sum by(pod)(rate(http_server_request_duration_count{namespace="venue-booking",service="api"}[1m]))  @time=1797498537
+{pod=api-754f995cc7-rfc4z} 8.822222222222221
+{pod=api-754f995cc7-dw74f} 10.555555555555554
+{pod=api-754f995cc7-vtbm8} 9.933333333333332
+
+$ promql: sum(rate(http_server_request_duration_count{namespace="venue-booking",service="api"}[1m]))  @time=1797498537
+{} 29.311111111111106
+
+$ promql: sum by(http_response_status_code)(rate(http_server_request_duration_count{namespace="venue-booking",service="api"}[1m]))  @time=1797498537
+{http_response_status_code=201} 8.822222222222221
+{http_response_status_code=200} 17.53333333333333
+{http_response_status_code=409} 2.9555555555555553
+
+$ promql: sum by(http_route,http_request_method,http_response_status_code)(rate(http_server_request_duration_count{namespace="venue-booking",service="api"}[1m]))  @time=1797498537
+{http_request_method=POST,http_response_status_code=201,http_route=/reservations} 8.822222222222221
+{http_request_method=POST,http_response_status_code=200,http_route=/reservations/{id}/cancel} 8.777777777777777
+{http_request_method=GET,http_response_status_code=200,http_route=/venues} 8.755555555555555
+{http_request_method=POST,http_response_status_code=409,http_route=/reservations} 2.9555555555555553
+
+$ promql: sum(rate(http_server_request_duration_count{namespace="venue-booking",service="api",http_response_status_code="409"}[1m])) / sum(rate(http_server_request_duration_count{namespace="venue-booking",service="api"}[1m]))  @time=1797498537
+{} 0.10083396512509478
+
+Plateau average (rate over [7m] ending 17:12:27, epoch 1797498747):
+
+$ promql: sum by(pod)(rate(http_server_request_duration_count{namespace="venue-booking",service="api"}[7m]))  @time=1797498747
+{pod=api-754f995cc7-rfc4z} 9.612345679012344
+{pod=api-754f995cc7-dw74f} 9.958024691358025
+{pod=api-754f995cc7-vtbm8} 9.85925925925926
+
+$ promql: sum by(http_response_status_code)(rate(http_server_request_duration_count{namespace="venue-booking",service="api"}[7m]))  @time=1797498747
+{http_response_status_code=201} 8.822222222222223
+{http_response_status_code=200} 17.66172839506173
+{http_response_status_code=409} 2.945679012345679
+
+$ promql: sum(rate(http_server_request_duration_count{namespace="venue-booking",service="api"}[7m]))  @time=1797498747
+{} 29.429629629629627
+
+Idle (before load, epoch 1797498296) and after load (epoch 1797498840, 17:14:00):
+
+$ promql: sum(rate(http_server_request_duration_count{namespace="venue-booking",service="api"}[1m]))  @time=1797498840
+{} 0

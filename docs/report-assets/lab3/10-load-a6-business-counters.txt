@@ -1,0 +1,51 @@
+# Captured 2026-12-17 17:13:30 UTC+8 (epoch 1797498810)
+Run window ends 17:13:01. Counters read at epoch 1797498870 (17:14:30), after the last scrape of the run.
+
+$ promql: sum(venue_reservations_created_total)  @time=1797498870
+{} 3988
+
+$ promql: sum by(pod)(venue_reservations_created_total)  @time=1797498870
+{pod=api-754f995cc7-rfc4z} 1305
+{pod=api-754f995cc7-dw74f} 1379
+{pod=api-754f995cc7-vtbm8} 1304
+
+$ promql: sum(venue_reservations_conflicts_total)  @time=1797498870
+{} 1332
+
+$ promql: sum by(pod)(venue_reservations_conflicts_total)  @time=1797498870
+{pod=api-754f995cc7-rfc4z} 454
+{pod=api-754f995cc7-dw74f} 452
+{pod=api-754f995cc7-vtbm8} 426
+
+$ promql: sum(venue_reservations_cancelled_total)  @time=1797498870
+{} 3988
+
+$ promql: sum by(pod)(venue_reservations_cancelled_total)  @time=1797498870
+{pod=api-754f995cc7-rfc4z} 1295
+{pod=api-754f995cc7-dw74f} 1307
+{pod=api-754f995cc7-vtbm8} 1386
+
+$ promql: sum(increase(venue_reservations_created_total[10m]))  @time=1797498870
+{} 4044.971428571428
+
+$ promql: sum(increase(venue_reservations_conflicts_total[10m]))  @time=1797498870
+{} 1351.0285714285715
+
+$ promql: sum(increase(venue_reservations_cancelled_total[10m]))  @time=1797498870
+{} 4044.9714285714285
+
+$ promql: sum(increase(http_server_request_duration_count{namespace="venue-booking",service="api"}[10m]))  @time=1797498870
+{} 13494.602272727274
+
+$ promql: sum(http_server_request_duration_count{namespace="venue-booking",service="api"})  @time=1797498870
+{} 13297
+
+$ promql: sum by(http_response_status_code,http_route)(http_server_request_duration_count{namespace="venue-booking",service="api"})  @time=1797498870
+{http_response_status_code=201,http_route=/reservations} 3988
+{http_response_status_code=200,http_route=/reservations/{id}/cancel} 3988
+{http_response_status_code=200,http_route=/venues} 3989
+{http_response_status_code=409,http_route=/reservations} 1332
+
+k6: http_reqs=13297 (201=3988, 409=1332, cancel 200=3988, list 200=3989). Compare above.
+
+Note: raw counter totals (sum of the cumulative counters at run end) equal the k6 counts exactly: 13297 requests, 3988/1332/3988. increase() over [10m] overshoots by ~1.4% (4045 vs 3988) because Prometheus extrapolates a rate to the window edges when the series starts or stops inside the window; the pods were fresh (counters started at 0 at 17:01), so the cumulative total is the exact figure.

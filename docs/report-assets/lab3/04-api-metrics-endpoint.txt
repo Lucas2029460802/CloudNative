@@ -1,0 +1,92 @@
+# Captured 2026-12-17 17:03:08 UTC+8 (epoch 1797498188)
+
+$ MSYS_NO_PATHCONV=1 kubectl -n venue-booking exec deploy/web -- wget -qO- http://10.244.0.79:9464/metrics | grep -E '^(http_server|venue_)' | head -30
+venue_reservations_created_total 0
+venue_reservations_conflicts_total 0
+venue_reservations_cancelled_total 0
+
+$ MSYS_NO_PATHCONV=1 kubectl -n venue-booking exec deploy/web -- wget -qO- http://10.244.0.79:9464/metrics | grep -E '^http_server_request_duration_bucket' | head -20
+
+$ promql: sum by(pod)(container_memory_working_set_bytes{namespace="venue-booking",container!="",image!=""})
+{pod=fluent-bit-44m79} 5898240
+{pod=postgres-0} 59076608
+{pod=api-754f995cc7-vtbm8} 43143168
+{pod=web-648b4767dd-6n8tj} 19128320
+{pod=api-754f995cc7-rfc4z} 44060672
+{pod=api-754f995cc7-dw74f} 43302912
+{pod=web-648b4767dd-jwk7q} 18964480
+
+$ promql: sum by(pod)(rate(container_cpu_usage_seconds_total{namespace="venue-booking",container!="",image!=""}[1m]))
+{pod=fluent-bit-44m79} 0.0010675439293949278
+{pod=postgres-0} 0.013957080191519483
+{pod=api-754f995cc7-vtbm8} 0.009768166988157375
+{pod=web-648b4767dd-6n8tj} 0.0023048773448773453
+{pod=api-754f995cc7-rfc4z} 0.009582581128211367
+{pod=api-754f995cc7-dw74f} 0.009240491666666666
+{pod=web-648b4767dd-jwk7q} 0.00019573353527336867
+
+## Re-captured under load at 2026-12-17 17:06:03 UTC+8 (the idle capture above has no http_server series because no request had been made yet)
+
+$ MSYS_NO_PATHCONV=1 kubectl -n venue-booking exec deploy/web -- wget -qO- http://10.244.0.79:9464/metrics | grep -E '^(http_server|venue_)' | head -30
+venue_reservations_created_total 139
+venue_reservations_conflicts_total 50
+venue_reservations_cancelled_total 151
+http_server_request_duration_count{http_request_method="GET",service_name="venue-booking-api",http_route="/venues",http_response_status_code="200"} 144
+http_server_request_duration_sum{http_request_method="GET",service_name="venue-booking-api",http_route="/venues",http_response_status_code="200"} 0.19844343200000003
+http_server_request_duration_bucket{http_request_method="GET",service_name="venue-booking-api",http_route="/venues",http_response_status_code="200",le="0.001"} 33
+http_server_request_duration_bucket{http_request_method="GET",service_name="venue-booking-api",http_route="/venues",http_response_status_code="200",le="0.0025"} 139
+http_server_request_duration_bucket{http_request_method="GET",service_name="venue-booking-api",http_route="/venues",http_response_status_code="200",le="0.005"} 143
+http_server_request_duration_bucket{http_request_method="GET",service_name="venue-booking-api",http_route="/venues",http_response_status_code="200",le="0.01"} 143
+http_server_request_duration_bucket{http_request_method="GET",service_name="venue-booking-api",http_route="/venues",http_response_status_code="200",le="0.025"} 144
+http_server_request_duration_bucket{http_request_method="GET",service_name="venue-booking-api",http_route="/venues",http_response_status_code="200",le="0.05"} 144
+http_server_request_duration_bucket{http_request_method="GET",service_name="venue-booking-api",http_route="/venues",http_response_status_code="200",le="0.1"} 144
+http_server_request_duration_bucket{http_request_method="GET",service_name="venue-booking-api",http_route="/venues",http_response_status_code="200",le="0.25"} 144
+http_server_request_duration_bucket{http_request_method="GET",service_name="venue-booking-api",http_route="/venues",http_response_status_code="200",le="0.5"} 144
+http_server_request_duration_bucket{http_request_method="GET",service_name="venue-booking-api",http_route="/venues",http_response_status_code="200",le="1"} 144
+http_server_request_duration_bucket{http_request_method="GET",service_name="venue-booking-api",http_route="/venues",http_response_status_code="200",le="2.5"} 144
+http_server_request_duration_bucket{http_request_method="GET",service_name="venue-booking-api",http_route="/venues",http_response_status_code="200",le="5"} 144
+http_server_request_duration_bucket{http_request_method="GET",service_name="venue-booking-api",http_route="/venues",http_response_status_code="200",le="+Inf"} 144
+http_server_request_duration_count{http_request_method="POST",service_name="venue-booking-api",http_route="/reservations",http_response_status_code="409"} 50
+http_server_request_duration_sum{http_request_method="POST",service_name="venue-booking-api",http_route="/reservations",http_response_status_code="409"} 0.2629512659999018
+http_server_request_duration_bucket{http_request_method="POST",service_name="venue-booking-api",http_route="/reservations",http_response_status_code="409",le="0.001"} 0
+http_server_request_duration_bucket{http_request_method="POST",service_name="venue-booking-api",http_route="/reservations",http_response_status_code="409",le="0.0025"} 0
+http_server_request_duration_bucket{http_request_method="POST",service_name="venue-booking-api",http_route="/reservations",http_response_status_code="409",le="0.005"} 29
+http_server_request_duration_bucket{http_request_method="POST",service_name="venue-booking-api",http_route="/reservations",http_response_status_code="409",le="0.01"} 48
+http_server_request_duration_bucket{http_request_method="POST",service_name="venue-booking-api",http_route="/reservations",http_response_status_code="409",le="0.025"} 50
+http_server_request_duration_bucket{http_request_method="POST",service_name="venue-booking-api",http_route="/reservations",http_response_status_code="409",le="0.05"} 50
+http_server_request_duration_bucket{http_request_method="POST",service_name="venue-booking-api",http_route="/reservations",http_response_status_code="409",le="0.1"} 50
+http_server_request_duration_bucket{http_request_method="POST",service_name="venue-booking-api",http_route="/reservations",http_response_status_code="409",le="0.25"} 50
+http_server_request_duration_bucket{http_request_method="POST",service_name="venue-booking-api",http_route="/reservations",http_response_status_code="409",le="0.5"} 50
+http_server_request_duration_bucket{http_request_method="POST",service_name="venue-booking-api",http_route="/reservations",http_response_status_code="409",le="1"} 50
+
+$ MSYS_NO_PATHCONV=1 kubectl -n venue-booking exec deploy/web -- wget -qO- http://10.244.0.79:9464/metrics | grep -E '^http_server_request_duration_bucket' | head -20
+http_server_request_duration_bucket{http_request_method="GET",service_name="venue-booking-api",http_route="/venues",http_response_status_code="200",le="0.001"} 33
+http_server_request_duration_bucket{http_request_method="GET",service_name="venue-booking-api",http_route="/venues",http_response_status_code="200",le="0.0025"} 141
+http_server_request_duration_bucket{http_request_method="GET",service_name="venue-booking-api",http_route="/venues",http_response_status_code="200",le="0.005"} 145
+http_server_request_duration_bucket{http_request_method="GET",service_name="venue-booking-api",http_route="/venues",http_response_status_code="200",le="0.01"} 145
+http_server_request_duration_bucket{http_request_method="GET",service_name="venue-booking-api",http_route="/venues",http_response_status_code="200",le="0.025"} 146
+http_server_request_duration_bucket{http_request_method="GET",service_name="venue-booking-api",http_route="/venues",http_response_status_code="200",le="0.05"} 146
+http_server_request_duration_bucket{http_request_method="GET",service_name="venue-booking-api",http_route="/venues",http_response_status_code="200",le="0.1"} 146
+http_server_request_duration_bucket{http_request_method="GET",service_name="venue-booking-api",http_route="/venues",http_response_status_code="200",le="0.25"} 146
+http_server_request_duration_bucket{http_request_method="GET",service_name="venue-booking-api",http_route="/venues",http_response_status_code="200",le="0.5"} 146
+http_server_request_duration_bucket{http_request_method="GET",service_name="venue-booking-api",http_route="/venues",http_response_status_code="200",le="1"} 146
+http_server_request_duration_bucket{http_request_method="GET",service_name="venue-booking-api",http_route="/venues",http_response_status_code="200",le="2.5"} 146
+http_server_request_duration_bucket{http_request_method="GET",service_name="venue-booking-api",http_route="/venues",http_response_status_code="200",le="5"} 146
+http_server_request_duration_bucket{http_request_method="GET",service_name="venue-booking-api",http_route="/venues",http_response_status_code="200",le="+Inf"} 146
+http_server_request_duration_bucket{http_request_method="POST",service_name="venue-booking-api",http_route="/reservations",http_response_status_code="409",le="0.001"} 0
+http_server_request_duration_bucket{http_request_method="POST",service_name="venue-booking-api",http_route="/reservations",http_response_status_code="409",le="0.0025"} 0
+http_server_request_duration_bucket{http_request_method="POST",service_name="venue-booking-api",http_route="/reservations",http_response_status_code="409",le="0.005"} 29
+http_server_request_duration_bucket{http_request_method="POST",service_name="venue-booking-api",http_route="/reservations",http_response_status_code="409",le="0.01"} 48
+http_server_request_duration_bucket{http_request_method="POST",service_name="venue-booking-api",http_route="/reservations",http_response_status_code="409",le="0.025"} 50
+http_server_request_duration_bucket{http_request_method="POST",service_name="venue-booking-api",http_route="/reservations",http_response_status_code="409",le="0.05"} 50
+http_server_request_duration_bucket{http_request_method="POST",service_name="venue-booking-api",http_route="/reservations",http_response_status_code="409",le="0.1"} 50
+
+$ MSYS_NO_PATHCONV=1 kubectl -n venue-booking exec deploy/web -- wget -qO- http://10.244.0.79:9464/metrics | grep -E '^(# TYPE|# HELP) (http_server|venue)'
+# HELP venue_reservations_created_total description missing
+# TYPE venue_reservations_created_total counter
+# HELP venue_reservations_conflicts_total description missing
+# TYPE venue_reservations_conflicts_total counter
+# HELP venue_reservations_cancelled_total description missing
+# TYPE venue_reservations_cancelled_total counter
+# HELP http_server_request_duration Duration of HTTP requests in seconds
+# TYPE http_server_request_duration histogram

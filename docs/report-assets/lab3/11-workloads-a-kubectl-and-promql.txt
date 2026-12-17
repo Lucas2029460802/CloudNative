@@ -1,0 +1,50 @@
+# Captured 2026-12-17 17:13:59 UTC+8 (epoch 1797498839)
+Experiment B step 1-2: kubectl view vs kube-state-metrics, ns venue-booking. (kube-state-metrics target labels container/endpoint/instance/job/pod/service/namespace are trimmed from the printout.)
+query time epoch 1797498839
+
+$ kubectl -n venue-booking get deploy,sts,ds,job,cronjob -o wide
+NAME                  READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES                         SELECTOR
+deployment.apps/api   3/3     3            3           98m   api          venue-booking/api:3.0.1        app.kubernetes.io/name=api
+deployment.apps/web   2/2     2            2           98m   web          venue-booking/frontend:3.0.1   app.kubernetes.io/name=web
+
+NAME                        READY   AGE   CONTAINERS   IMAGES
+statefulset.apps/postgres   1/1     98m   postgres     postgres:18.7-alpine3.24
+
+NAME                        DESIRED   CURRENT   READY   UP-TO-DATE   AVAILABLE   NODE SELECTOR            AGE   CONTAINERS   IMAGES                    SELECTOR
+daemonset.apps/fluent-bit   1         1         1       1            1           kubernetes.io/os=linux   98m   fluent-bit   fluent/fluent-bit:5.2.0   app.kubernetes.io/name=fluent-bit
+
+NAME                              STATUS     COMPLETIONS   DURATION   AGE     CONTAINERS   IMAGES                    SELECTOR
+job.batch/venue-report-29958308   Complete   1/1           3s         5m59s   report       venue-booking/api:3.0.1   batch.kubernetes.io/controller-uid=3528d0f6-88db-4169-8a4c-a900fa7430de
+job.batch/venue-report-29958310   Complete   1/1           3s         3m59s   report       venue-booking/api:3.0.1   batch.kubernetes.io/controller-uid=68ffd5f9-0b06-4e8e-abc9-8bab1ceaae1e
+job.batch/venue-report-29958312   Complete   1/1           3s         119s    report       venue-booking/api:3.0.1   batch.kubernetes.io/controller-uid=cc4bb024-66e9-4d04-ba1f-4fa40579fb49
+
+NAME                         SCHEDULE      TIMEZONE        SUSPEND   ACTIVE   LAST SCHEDULE   AGE   CONTAINERS   IMAGES                    SELECTOR
+cronjob.batch/venue-report   */2 * * * *   Asia/Shanghai   False     0        119s            98m   report       venue-booking/api:3.0.1   <none>
+
+$ kubectl get nodes
+NAME       STATUS   ROLES           AGE   VERSION
+minikube   Ready    control-plane   99m   v1.37.0
+
+$ promql: kube_deployment_spec_replicas{namespace="venue-booking"}  @time=1797498839
+{__name__=kube_deployment_spec_replicas,deployment=web} 2
+{__name__=kube_deployment_spec_replicas,deployment=api} 3
+
+$ promql: kube_deployment_status_replicas_available{namespace="venue-booking"}  @time=1797498839
+{__name__=kube_deployment_status_replicas_available,deployment=web} 2
+{__name__=kube_deployment_status_replicas_available,deployment=api} 3
+
+$ promql: kube_statefulset_replicas{namespace="venue-booking"}  @time=1797498839
+{__name__=kube_statefulset_replicas,statefulset=postgres} 1
+
+$ promql: kube_statefulset_status_replicas_ready{namespace="venue-booking"}  @time=1797498839
+{__name__=kube_statefulset_status_replicas_ready,statefulset=postgres} 1
+
+$ promql: kube_daemonset_status_desired_number_scheduled{namespace="venue-booking"}  @time=1797498839
+{__name__=kube_daemonset_status_desired_number_scheduled,daemonset=fluent-bit} 1
+
+$ promql: kube_daemonset_status_number_ready{namespace="venue-booking"}  @time=1797498839
+{__name__=kube_daemonset_status_number_ready,daemonset=fluent-bit} 1
+
+$ promql: count(kube_node_info)  @time=1797498839
+{} 1
+Agreement (kubectl vs metrics): api 3/3 desired/available = spec 3 / available 3; web 2/2 = 2/2; postgres 1/1 = 1/1; fluent-bit desired 1, ready 1 = DaemonSet 1/1; count(kube_node_info)=1 = one node 'minikube'. All six items agree.
