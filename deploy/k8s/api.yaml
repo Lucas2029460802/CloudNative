@@ -52,6 +52,9 @@ spec:
     - name: http
       port: 3000
       targetPort: http
+    - name: metrics
+      port: 9464
+      targetPort: metrics
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -91,6 +94,8 @@ spec:
           ports:
             - name: http
               containerPort: 3000
+            - name: metrics
+              containerPort: 9464
           envFrom:
             - configMapRef:
                 name: app-config

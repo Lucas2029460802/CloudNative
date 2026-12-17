@@ -1,0 +1,6 @@
+# Deploy with: kubectl apply -k deploy/k8s/monitoring   (after the kube-prometheus-stack install)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - api-servicemonitor.yaml
