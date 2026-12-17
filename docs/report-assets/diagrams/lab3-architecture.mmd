@@ -1,0 +1,87 @@
+---
+config:
+  layout: elk
+---
+%% Lab 3 unified architecture: application, load, logging and observability planes in one view.
+flowchart TB
+  logs[("节点目录<br/>/var/log/containers")]
+  browser(["用户浏览器<br/>Windows 宿主机"])
+
+  subgraph nsload["命名空间 venue-load"]
+    load["Job venue-load<br/>k6 压测（9 个 VU）"]
+  end
+
+  subgraph ns["命名空间 venue-booking"]
+    fb["DaemonSet fluent-bit<br/>每节点 1 Pod → stdout"]
+    web["Service web (NodePort) → Deployment web ×2<br/>nginx :8080，React SPA"]
+    cfg["ConfigMap app-config<br/>Secret postgres-credentials"]
+    apisvc{{"Service api<br/>ClusterIP :3000 / metrics :9464"}}
+    api["Deployment api ×3<br/>Node.js :3000 业务接口 · :9464 /metrics<br/>OTel 导出 · ServiceAccount api"]
+    cron["CronJob venue-report<br/>每 2 分钟，Forbid"]
+    rjob["报告任务 Job（定时 / 手动）<br/>场地利用率报告"]
+    pg[("StatefulSet postgres ×1（postgres-0）<br/>Headless Service :5432<br/>PVC data-postgres-0（1Gi, standard）")]
+  end
+
+  subgraph mon["命名空间 monitoring（Helm release: kps）"]
+    sm["ServiceMonitor api<br/>选择 metrics 端口"]
+    ksm["kube-state-metrics<br/>对象状态：Deploy / STS / DS / Pod / Job / CronJob"]
+    nodeexp["node-exporter<br/>节点主机指标"]
+    rule["PrometheusRule venue-booking<br/>5 条告警规则"]
+    prom[("Prometheus<br/>抓取 15 s，保留 24 h<br/>Alerts 页查看告警（未启用 Alertmanager）")]
+    dashcm["ConfigMap venue-booking-dashboard<br/>12 面板（Foundation SDK 生成）"]
+    graf["Grafana<br/>sidecar 自动加载 Dashboard"]
+  end
+
+
+  access(["宿主机监控访问<br/>kubectl port-forward"])
+  subgraph node["minikube 节点"]
+    kubelet["kubelet / cAdvisor<br/>容器 CPU、内存指标"]
+  end
+
+  logs -->|只读 hostPath| fb
+  browser -->|minikube service 隧道| web
+  web -->|"/api/* 反向代理"| apisvc
+  load -->|HTTP 压测请求| apisvc
+  apisvc --> api
+  cfg -.->|环境变量注入| api
+  cron -->|定时创建| rjob
+  api -->|"HTTPS → kube-apiserver<br/>创建手动 Job（RBAC: report-launcher）"| rjob
+  api -->|SQL 读写| pg
+  rjob -->|SQL 写入| pg
+  sm -.->|匹配 metrics :9464| apisvc
+  sm -.->|经 Operator 生成抓取配置| prom
+  rule -.->|经 Operator 加载告警规则| prom
+  api ==>|拉取 :9464 /metrics| prom
+  kubelet ==>|拉取容器指标| prom
+  ksm ==>|拉取对象状态| prom
+  nodeexp ==>|拉取节点指标| prom
+  prom ==>|PromQL 查询结果| graf
+  dashcm -.->|sidecar 自动加载| graf
+  graf ==>|Dashboard 视图| access
+  prom -->|Alerts 页面| access
+
+
+  linkStyle default stroke:#64748b,stroke-width:1.5px
+  linkStyle 5,10,11,12,18 stroke:#94a3b8,stroke-width:1.5px,stroke-dasharray:5 4
+  linkStyle 13,14,15,16,17,19 stroke:#1f9aa5,stroke-width:2px
+
+  classDef edge fill:#f8fafc,stroke:#64748b,color:#0f172a
+  classDef svc fill:#ffffff,stroke:#64748b,color:#1e293b
+  classDef web fill:#e8f1fd,stroke:#3b7ddd,color:#0f2a4d
+  classDef api fill:#e7f6ee,stroke:#2f9e63,color:#0f3a24
+  classDef db fill:#fdf3e1,stroke:#d08a1e,color:#4a2f05
+  classDef job fill:#f1ebfb,stroke:#7b52c7,color:#2a1554
+  classDef cfg fill:#f8fafc,stroke:#94a3b8,color:#334155,stroke-dasharray:5 4
+  classDef ops fill:#e5f6f7,stroke:#1f9aa5,color:#073b40
+  classDef tsdb fill:#e5f6f7,stroke:#1f9aa5,color:#073b40
+  classDef group fill:#f8fafc,stroke:#94a3b8,color:#334155
+  class browser,access edge
+  class apisvc svc
+  class web web
+  class api api
+  class pg,logs db
+  class cron,rjob,load job
+  class cfg,sm,rule,dashcm cfg
+  class fb,kubelet,ksm,nodeexp,graf ops
+  class prom tsdb
+  class nsload,node,ns,mon group

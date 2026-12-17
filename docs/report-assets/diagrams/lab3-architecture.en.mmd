@@ -1,0 +1,87 @@
+---
+config:
+  layout: elk
+---
+%% English copy of lab3-architecture.mmd: Lab 3 unified architecture: application, load, logging and observability planes in one view.
+flowchart TB
+  logs[("node directory<br/>/var/log/containers")]
+  browser(["Browser<br/>Windows host"])
+
+  subgraph nsload["namespace venue-load"]
+    load["Job venue-load<br/>k6 load test (9 VUs)"]
+  end
+
+  subgraph ns["namespace venue-booking"]
+    fb["DaemonSet fluent-bit<br/>one Pod per node → stdout"]
+    web["Service web (NodePort) → Deployment web ×2<br/>nginx :8080, React SPA"]
+    cfg["ConfigMap app-config<br/>Secret postgres-credentials"]
+    apisvc{{"Service api<br/>ClusterIP :3000 / metrics :9464"}}
+    api["Deployment api ×3<br/>Node.js :3000 API · :9464 /metrics<br/>OTel export · ServiceAccount api"]
+    cron["CronJob venue-report<br/>every 2 min, Forbid"]
+    rjob["Report Job (scheduled / manual)<br/>venue utilization report"]
+    pg[("StatefulSet postgres ×1 (postgres-0)<br/>Headless Service :5432<br/>PVC data-postgres-0 (1Gi, standard)")]
+  end
+
+  subgraph mon["namespace monitoring (Helm release: kps)"]
+    sm["ServiceMonitor api<br/>selects the metrics port"]
+    ksm["kube-state-metrics<br/>object state: Deploy / STS / DS / Pod / Job / CronJob"]
+    nodeexp["node-exporter<br/>node host metrics"]
+    rule["PrometheusRule venue-booking<br/>5 alert rules"]
+    prom[("Prometheus<br/>scrape 15 s, retain 24 h<br/>alerts viewed on the Alerts page (no Alertmanager)")]
+    dashcm["ConfigMap venue-booking-dashboard<br/>12 panels (generated with Foundation SDK)"]
+    graf["Grafana<br/>sidecar auto-loads the dashboard"]
+  end
+
+
+  access(["host monitoring access<br/>kubectl port-forward"])
+  subgraph node["minikube node"]
+    kubelet["kubelet / cAdvisor<br/>container CPU and memory metrics"]
+  end
+
+  logs -->|read-only hostPath| fb
+  browser -->|minikube service tunnel| web
+  web -->|"/api/* reverse proxy"| apisvc
+  load -->|HTTP load requests| apisvc
+  apisvc --> api
+  cfg -.->|environment injection| api
+  cron -->|created on schedule| rjob
+  api -->|"HTTPS → kube-apiserver<br/>creates manual Job (RBAC: report-launcher)"| rjob
+  api -->|SQL read and write| pg
+  rjob -->|SQL write| pg
+  sm -.->|matches metrics :9464| apisvc
+  sm -.->|scrape config via Operator| prom
+  rule -.->|alert rules via Operator| prom
+  api ==>|pull :9464 /metrics| prom
+  kubelet ==>|pull container metrics| prom
+  ksm ==>|pull object state| prom
+  nodeexp ==>|pull node metrics| prom
+  prom ==>|PromQL query results| graf
+  dashcm -.->|sidecar auto-load| graf
+  graf ==>|dashboard view| access
+  prom -->|Alerts page| access
+
+
+  linkStyle default stroke:#64748b,stroke-width:1.5px
+  linkStyle 5,10,11,12,18 stroke:#94a3b8,stroke-width:1.5px,stroke-dasharray:5 4
+  linkStyle 13,14,15,16,17,19 stroke:#1f9aa5,stroke-width:2px
+
+  classDef edge fill:#f8fafc,stroke:#64748b,color:#0f172a
+  classDef svc fill:#ffffff,stroke:#64748b,color:#1e293b
+  classDef web fill:#e8f1fd,stroke:#3b7ddd,color:#0f2a4d
+  classDef api fill:#e7f6ee,stroke:#2f9e63,color:#0f3a24
+  classDef db fill:#fdf3e1,stroke:#d08a1e,color:#4a2f05
+  classDef job fill:#f1ebfb,stroke:#7b52c7,color:#2a1554
+  classDef cfg fill:#f8fafc,stroke:#94a3b8,color:#334155,stroke-dasharray:5 4
+  classDef ops fill:#e5f6f7,stroke:#1f9aa5,color:#073b40
+  classDef tsdb fill:#e5f6f7,stroke:#1f9aa5,color:#073b40
+  classDef group fill:#f8fafc,stroke:#94a3b8,color:#334155
+  class browser,access edge
+  class apisvc svc
+  class web web
+  class api api
+  class pg,logs db
+  class cron,rjob,load job
+  class cfg,sm,rule,dashcm cfg
+  class fb,kubelet,ksm,nodeexp,graf ops
+  class prom tsdb
+  class nsload,node,ns,mon group
