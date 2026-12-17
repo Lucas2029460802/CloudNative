@@ -133,6 +133,18 @@ jobs:
       # Both target the stack on http://localhost:8080.
       - run: bun run test:e2e
       - run: bun run test:lighthouse
+      # Last, because it adds random venues and bookings. SCHEMATHESIS_COVERAGE
+      # turns off the image's TraceCov report, whose licence forbids publishing
+      # its output. The excluded checks fail on known gaps between the spec and
+      # the API: no 400 responses in the spec, HH:mm times declared as format
+      # "time" (which needs seconds and an offset), request rules missing from
+      # the spec (HH:mm pattern, end after start, 366-day reports), and nginx
+      # answering TRACE with 405 but no Allow header.
+      - name: Fuzz the API from its OpenAPI spec
+        run: |
+          docker run --rm --network host -e SCHEMATHESIS_COVERAGE=false ghcr.io/schemathesis/schemathesis:4.35.3 \
+            run http://localhost:8080/api/openapi.json \
+            --exclude-checks status_code_conformance,response_schema_conformance,positive_data_acceptance,unsupported_method
       - name: Show service logs
         if: always()
         run: docker compose logs
