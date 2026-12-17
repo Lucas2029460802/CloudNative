@@ -467,23 +467,22 @@ kubectl -n monitoring port-forward svc/kps-grafana 3000:80
 kubectl -n monitoring get secret kps-grafana -o jsonpath='{.data.admin-password}' | base64 -d
 ```
 
-在 Dashboards 中打开 venue-booking（由 sidecar 从 ConfigMap `venue-booking-dashboard` 导入）。
+在 Dashboards 中打开 Venue Booking（uid `venue-booking`；由 sidecar 从 ConfigMap `venue-booking-dashboard` 导入）。
 
-Dashboard 由 `observability/dashboards/venue-booking.ts` 用 Grafana Foundation SDK 生成，不手写 JSON。修改后重新生成并重新应用；`check-panels` 对 Prometheus 运行每个面板的查询，有报错、空结果或没有有限值的面板会使它失败，所以请在压测期间或之后运行：
+Dashboard 由 `observability/dashboards/venue-booking.ts` 用 Grafana Foundation SDK 生成，不手写 JSON。修改后重新生成并重新应用：
 
 ```bash
 bun run dashboard
 kubectl apply -k observability
-PROM_URL=http://localhost:9090 bun run check-panels
 ```
 
 告警规则的单元测试（需要 Docker；先把 PrometheusRule 的 `.spec` 导出为 promtool 能读的规则文件，命令见 `observability/rules/venue-booking.test.yaml` 的开头）：
 
 ```bash
-cd observability/rules
+( cd observability/rules
 bun -e 'import {parse} from "yaml"; import {readFileSync, writeFileSync} from "node:fs"; writeFileSync(process.argv[1], JSON.stringify(parse(readFileSync("venue-booking.yaml", "utf8")).spec))' rules.tmp.yaml
 MSYS_NO_PATHCONV=1 docker run --rm --entrypoint promtool -v "$PWD:/work" -w /work prom/prometheus:v3.16.0 test rules venue-booking.test.yaml
-rm rules.tmp.yaml
+rm rules.tmp.yaml )
 ```
 
 输出末尾应为 `SUCCESS`。
@@ -497,6 +496,12 @@ kubectl -n venue-load logs -f job/venue-load
 ```
 
 日志末尾的 k6 摘要给出请求数、失败率和 p95；在 Dashboard 中应看到每个 API Pod 约 10 req/s、409 与 5xx 分开显示。
+
+压测开始后，对 Prometheus 运行每个面板的查询（空闲时面板结果为空或没有有限值，`check-panels` 会失败）：
+
+```bash
+PROM_URL=http://localhost:9090 bun run check-panels
+```
 
 故障实验（C1、C2）在压测期间进行，观察 Dashboard 和告警：
 

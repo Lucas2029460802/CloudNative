@@ -451,23 +451,22 @@ kubectl -n monitoring port-forward svc/kps-grafana 3000:80
 kubectl -n monitoring get secret kps-grafana -o jsonpath='{.data.admin-password}' | base64 -d
 ```
 
-Open the venue-booking dashboard under Dashboards (the sidecar imports it from ConfigMap `venue-booking-dashboard`).
+Open the Venue Booking dashboard (uid `venue-booking`) under Dashboards (the sidecar imports it from ConfigMap `venue-booking-dashboard`).
 
-`observability/dashboards/venue-booking.ts` generates the dashboard with the Grafana Foundation SDK; no JSON is written by hand. After editing it, regenerate and re-apply. `check-panels` runs every panel's query against Prometheus and fails on errors, empty results, or results with no finite value, so run it during or after a load test:
+`observability/dashboards/venue-booking.ts` generates the dashboard with the Grafana Foundation SDK; no JSON is written by hand. After editing it, regenerate and re-apply:
 
 ```bash
 bun run dashboard
 kubectl apply -k observability
-PROM_URL=http://localhost:9090 bun run check-panels
 ```
 
 Unit-test the alert rules (needs Docker; first export the PrometheusRule `.spec` as a plain rules file for promtool, as described at the top of `observability/rules/venue-booking.test.yaml`):
 
 ```bash
-cd observability/rules
+( cd observability/rules
 bun -e 'import {parse} from "yaml"; import {readFileSync, writeFileSync} from "node:fs"; writeFileSync(process.argv[1], JSON.stringify(parse(readFileSync("venue-booking.yaml", "utf8")).spec))' rules.tmp.yaml
 MSYS_NO_PATHCONV=1 docker run --rm --entrypoint promtool -v "$PWD:/work" -w /work prom/prometheus:v3.16.0 test rules venue-booking.test.yaml
-rm rules.tmp.yaml
+rm rules.tmp.yaml )
 ```
 
 The output should end with `SUCCESS`.
@@ -481,6 +480,12 @@ kubectl -n venue-load logs -f job/venue-load
 ```
 
 The k6 summary at the end of the log gives the request count, failure rate and p95; the dashboard should show about 10 req/s per API pod, with 409 and 5xx on separate series.
+
+Once the load test has started, run every panel's query against Prometheus (when idle, panels return empty or non-finite results and `check-panels` fails):
+
+```bash
+PROM_URL=http://localhost:9090 bun run check-panels
+```
 
 Run the fault experiments (C1, C2) during a load test and watch the dashboard and the alerts:
 
