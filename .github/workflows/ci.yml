@@ -263,6 +263,17 @@ jobs:
           # promtool needs the PrometheusRule .spec as a plain rules file.
           bun -e 'import {parse} from "yaml"; import {readFileSync} from "node:fs"; console.log(JSON.stringify(parse(readFileSync("venue-booking.yaml", "utf8")).spec))' > rules.tmp.yaml
           docker run --rm --entrypoint promtool -v "$PWD:/work" -w /work prom/prometheus:v3.16.0 test rules venue-booking.test.yaml
+      # The CRDs-catalog has schemas for the ServiceMonitor and PrometheusRule.
+      - name: Validate the Kubernetes manifests
+        run: |
+          set -o pipefail
+          cp deploy/k8s/secret.env.example deploy/k8s/secret.env
+          for dir in deploy/k8s deploy/k8s/monitoring observability; do
+            kubectl kustomize "$dir"
+            echo ---
+          done | docker run --rm -i ghcr.io/yannh/kubeconform:v0.8.0 -strict -summary \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
 
   # The report PDF tool is a uv project; lint, format, type-check and test it,
   # then print a small CJK fixture to check that a PDF comes out.
