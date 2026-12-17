@@ -207,8 +207,8 @@ docker build -f deploy/web/Dockerfile -t venue-booking/frontend:1.0.0 .
 前置条件：minikube v1.39（`minikube start`，已在 Kubernetes v1.37 上验证）、kubectl、Docker，以及根目录的 `.env`（Compose 构建镜像时需要）。命令在 Git Bash 或 WSL 中执行。
 
 ```bash
-IMAGE_TAG=3.0.1 docker compose build api frontend
-minikube image load venue-booking/api:3.0.1 venue-booking/frontend:3.0.1
+IMAGE_TAG=3.1.0 docker compose build api frontend
+minikube image load venue-booking/api:3.1.0 venue-booking/frontend:3.1.0
 cp deploy/k8s/secret.env.example deploy/k8s/secret.env
 kubectl apply -k deploy/k8s
 minikube service web -n venue-booking --url
@@ -437,7 +437,7 @@ docker volume ls
 
 ## 实验三验收
 
-实验三为 Kubernetes 上的系统加装监控：API 导出 Prometheus 指标，kube-prometheus-stack 负责采集、告警和展示，Grafana Dashboard 和 k6 压测都以代码保存。实验结果、截图和分析见 [docs/lab3-report.md](docs/lab3-report.md)，实验要求见 [docs/lab-3.md](docs/lab-3.md)。以下命令在已部署实验二系统（API 镜像 `3.0.1`）的 minikube 上执行。
+实验三为 Kubernetes 上的系统加装监控：API 导出 Prometheus 指标，kube-prometheus-stack 负责采集、告警和展示，Grafana Dashboard 和 k6 压测都以代码保存。实验结果、截图和分析见 [docs/lab3-report.md](docs/lab3-report.md)，实验要求见 [docs/lab-3.md](docs/lab-3.md)。以下命令在已部署实验二系统（API 镜像 `3.1.0`）的 minikube 上执行。
 
 安装 kube-prometheus-stack（Helm 3.8 及以上，命令也写在 `observability/kube-prometheus-stack/values.yaml` 的开头），再应用 ServiceMonitor、告警规则和 Dashboard：
 

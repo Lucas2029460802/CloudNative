@@ -191,8 +191,8 @@ docker build -f deploy/web/Dockerfile -t venue-booking/frontend:1.0.0 .
 Prerequisites: minikube v1.39 (`minikube start`; verified on Kubernetes v1.37), kubectl, Docker, and `.env` in the repository root (Compose needs it to build the images). Run the commands in Git Bash or WSL.
 
 ```bash
-IMAGE_TAG=3.0.1 docker compose build api frontend
-minikube image load venue-booking/api:3.0.1 venue-booking/frontend:3.0.1
+IMAGE_TAG=3.1.0 docker compose build api frontend
+minikube image load venue-booking/api:3.1.0 venue-booking/frontend:3.1.0
 cp deploy/k8s/secret.env.example deploy/k8s/secret.env
 kubectl apply -k deploy/k8s
 minikube service web -n venue-booking --url
@@ -421,7 +421,7 @@ The deployment, verification steps, and screenshot evidence are in [docs/lab-2-r
 
 ## Lab 3 checks
 
-Lab 3 adds monitoring to the Kubernetes deployment: the API exports Prometheus metrics, kube-prometheus-stack collects, alerts and displays them, and both the Grafana dashboard and the k6 load test are kept as code. Results, screenshots and analysis are in [docs/lab3-report.md](docs/lab3-report.md); the lab specification is [docs/lab-3.md](docs/lab-3.md). The commands below run on a minikube cluster that already has the Lab 2 system deployed (API image `3.0.1`).
+Lab 3 adds monitoring to the Kubernetes deployment: the API exports Prometheus metrics, kube-prometheus-stack collects, alerts and displays them, and both the Grafana dashboard and the k6 load test are kept as code. Results, screenshots and analysis are in [docs/lab3-report.md](docs/lab3-report.md); the lab specification is [docs/lab-3.md](docs/lab-3.md). The commands below run on a minikube cluster that already has the Lab 2 system deployed (API image `3.1.0`).
 
 Install kube-prometheus-stack (Helm 3.8 or newer; the command is also at the top of `observability/kube-prometheus-stack/values.yaml`), then apply the ServiceMonitor, the alert rules and the dashboard:
 
