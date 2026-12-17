@@ -47,7 +47,7 @@ type FixtureName = keyof typeof fixtureVenues
 export function setupTestApi(
   options: Pick<
     Parameters<typeof createApp>[0],
-    "reportLauncher" | "logRequests"
+    "reportLauncher" | "logRequests" | "meterProvider" | "metrics"
   > = {}
 ) {
   const db = createDatabase(inject("databaseUrl"))
