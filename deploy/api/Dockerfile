@@ -29,6 +29,8 @@ COPY --from=build /app/apps/api/drizzle ./drizzle
 
 # Database settings (DATABASE_URL etc.) come from the environment at run time.
 # The official Node.js image provides the unprivileged "node" user.
+# The Kubernetes pods set runAsUser: 1000, so the kubelet never has to resolve the name.
+# hadolint ignore=DL3066
 USER node
 # 3000: HTTP API; 9464: Prometheus metrics (/metrics).
 EXPOSE 3000 9464

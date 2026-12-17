@@ -274,6 +274,8 @@ jobs:
           done | docker run --rm -i ghcr.io/yannh/kubeconform:v0.8.0 -strict -summary \
             -schema-location default \
             -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+      - name: Lint the Dockerfiles
+        run: docker run --rm -v "$PWD:/repo" -w /repo hadolint/hadolint:v2.16.1 hadolint deploy/api/Dockerfile deploy/web/Dockerfile
 
   # The report PDF tool is a uv project; lint, format, type-check and test it,
   # then print a small CJK fixture to check that a PDF comes out.
