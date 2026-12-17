@@ -153,10 +153,11 @@ jobs:
   # Deploys deploy/k8s to a throwaway kind cluster and runs the API and report
   # tests through the web Service. On Kubernetes the API starts each report as
   # a Job through the Kubernetes API, so this job tests the RBAC and the Job
-  # template that the compose-e2e job never touches.
+  # template that the compose-e2e job never touches. It also installs the
+  # Lab 3 monitoring stack and checks targets, alert rules and dashboard queries.
   k8s-e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -166,6 +167,10 @@ jobs:
         with:
           node-version: 26
       - run: bun install --frozen-lockfile
+      # The kube-prometheus-stack pods can exhaust the default inotify limits
+      # ("too many open files", see the kind known issues).
+      - name: Raise the inotify limits
+        run: sudo sysctl fs.inotify.max_user_watches=524288 fs.inotify.max_user_instances=512
       - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
         with:
           cluster_name: venue-booking
@@ -181,12 +186,29 @@ jobs:
           cp .env.example .env
           IMAGE_TAG=$tag docker compose build api frontend
           kind load docker-image --name venue-booking "venue-booking/api:$tag" "venue-booking/frontend:$tag"
+      # First, because it installs the CRDs of the ServiceMonitor and PrometheusRule.
+      - name: Install kube-prometheus-stack
+        run: |
+          helm upgrade --install kps oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack \
+            --version 93.4.0 -n monitoring --create-namespace \
+            -f observability/kube-prometheus-stack/values.yaml \
+            -f observability/kube-prometheus-stack/ci-values.yaml \
+            --wait --timeout 10m
       - name: Deploy
         run: |
           cp deploy/k8s/secret.env.example deploy/k8s/secret.env
           kubectl apply -k deploy/k8s
+          kubectl apply -k deploy/k8s/monitoring
+          kubectl apply -k observability
           kubectl -n venue-booking rollout status deploy/api deploy/web sts/postgres ds/fluent-bit --timeout=5m
       - run: bunx playwright install --with-deps chromium
+      # Before the tests, so Prometheus already scrapes the traffic they make.
+      # The port-forward stays up for the dashboard query check below.
+      - name: Check the targets, the alert rules and an alert
+        run: |
+          kubectl -n monitoring port-forward svc/prometheus-operated 9090:9090 > prometheus-port-forward.log 2>&1 &
+          timeout 60 sh -c 'until curl -fs http://localhost:9090/-/ready > /dev/null; do sleep 1; done'
+          bun run check-monitoring
       - name: Run the API and report tests
         run: |
           kubectl -n venue-booking port-forward svc/web 8080:8080 > port-forward.log 2>&1 &
@@ -196,13 +218,16 @@ jobs:
       # Job really ran. Scheduled Jobs from the CronJob have no report-id label.
       - name: Check that the report ran as a Job
         run: kubectl -n venue-booking wait job -l venue-booking/report-id --for=condition=Complete --timeout=2m
+      - name: Check the dashboard queries
+        run: bun run check-panels
       - name: Show cluster state
         if: failure()
         run: |
           kubectl -n venue-booking get all,pvc,events -o wide
           kubectl -n venue-booking describe pods
           kubectl -n venue-booking logs -l app.kubernetes.io/part-of=venue-booking --all-containers --prefix --tail=100 --max-log-requests=20
-          cat port-forward.log
+          kubectl -n monitoring get all,events -o wide
+          cat port-forward.log prometheus-port-forward.log
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -1,0 +1,15 @@
+# CI overlay for the kind cluster in .github/workflows/ci.yml, applied after values.yaml.
+# kube-state-metrics stays: the alerts read it. Grafana stays off, since CI checks the queries in Prometheus.
+nodeExporter:
+  enabled: false
+grafana:
+  enabled: false
+
+prometheus:
+  prometheusSpec:
+    retention: 2h
+    retentionSize: 1GB
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi

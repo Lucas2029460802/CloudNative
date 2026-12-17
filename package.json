@@ -27,6 +27,7 @@
     "dashboard": "node observability/dashboards/venue-booking.ts && oxfmt observability/dashboards/venue-booking.json",
     "check-panels": "node observability/check-panels.ts",
     "check-alert-tests": "node observability/check-alert-tests.ts",
+    "check-monitoring": "node observability/check-monitoring.ts",
     "report:pdf": "uv run --project scripts/md-to-pdf md-to-pdf",
     "slides": "bun --cwd docs/presentation run dev",
     "slides:build": "bun --cwd docs/presentation run build",
