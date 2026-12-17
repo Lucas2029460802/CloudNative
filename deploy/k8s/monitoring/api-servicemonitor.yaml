@@ -8,9 +8,11 @@ metadata:
 spec:
   namespaceSelector:
     matchNames: [venue-booking]
+
   selector:
     matchLabels:
       app.kubernetes.io/name: api
+
   endpoints:
     - port: metrics
       path: /metrics

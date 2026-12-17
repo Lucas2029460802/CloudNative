@@ -176,6 +176,7 @@ const dashboard = new DashboardBuilder("Venue Booking")
   .timezone("browser")
   .time({ from: "now-30m", to: "now" })
   .refresh("15s")
+
   .withRow(row("Traffic"))
   .withPanel(
     timeseries({
@@ -187,6 +188,7 @@ const dashboard = new DashboardBuilder("Venue Booking")
       legend: podLegend,
     })
   )
+
   .withPanel(
     timeseries({
       title: "Responses by status",
@@ -203,6 +205,7 @@ const dashboard = new DashboardBuilder("Venue Booking")
         statusColors(panel).overrideByName("5xx", [fixedColor(RED)]),
     })
   )
+
   .withRow(row("Errors & latency"))
   .withPanel(
     timeseries({
@@ -227,6 +230,7 @@ const dashboard = new DashboardBuilder("Venue Booking")
         ]),
     })
   )
+
   .withPanel(
     timeseries({
       title: "P95 latency by route",
@@ -241,6 +245,7 @@ const dashboard = new DashboardBuilder("Venue Booking")
       ],
     })
   )
+
   .withRow(row("Bookings"))
   .withPanel(
     timeseries({
@@ -269,6 +274,7 @@ const dashboard = new DashboardBuilder("Venue Booking")
           .overrideByName("Cancelled", [fixedColor(GREY), dashed, noFill]),
     })
   )
+
   .withRow(row("Resources"))
   .withPanel(
     timeseries({
@@ -286,6 +292,7 @@ const dashboard = new DashboardBuilder("Venue Booking")
       legend: podLegend,
     })
   )
+
   .withPanel(
     timeseries({
       title: "Pod memory",
@@ -301,6 +308,7 @@ const dashboard = new DashboardBuilder("Venue Booking")
       legend: podLegend,
     })
   )
+
   .withRow(row("Workloads"))
   .withPanel(
     timeseries({
@@ -347,6 +355,7 @@ const dashboard = new DashboardBuilder("Venue Booking")
         ),
     })
   )
+
   .withPanel(
     timeseries({
       title: "DaemonSet desired vs ready",
@@ -373,6 +382,7 @@ const dashboard = new DashboardBuilder("Venue Booking")
         ),
     })
   )
+
   .withPanel(
     timeseries({
       title: "Container restarts (lifetime)",
@@ -390,6 +400,7 @@ const dashboard = new DashboardBuilder("Venue Booking")
       legend: { placement: LegendPlacement.Right, calcs: ["lastNotNull"] },
     })
   )
+
   .withRow(row("Background jobs"))
   .withPanel(
     timeseries({
@@ -421,6 +432,7 @@ const dashboard = new DashboardBuilder("Venue Booking")
           .overrideByName("Failed (last 5 min)", [fixedColor(RED)]),
     })
   )
+
   .withPanel(
     timeseries({
       title: "CronJob age (every 2 min)",
