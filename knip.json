@@ -11,6 +11,7 @@
     "@fontsource/noto-sans-sc",
     "@fontsource/source-sans-3",
     "mermaid",
+    "@mermaid-js/layout-elk",
     "k6"
   ],
   "workspaces": {
