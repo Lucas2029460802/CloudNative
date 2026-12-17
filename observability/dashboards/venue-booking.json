@@ -528,7 +528,7 @@
       },
       "interval": "15s",
       "gridPos": {
-        "h": 8,
+        "h": 10,
         "w": 24,
         "x": 0,
         "y": 23
@@ -556,7 +556,7 @@
       "title": "Resources",
       "gridPos": {
         "x": 0,
-        "y": 31,
+        "y": 33,
         "h": 1,
         "w": 24
       }
@@ -606,7 +606,7 @@
         "h": 10,
         "w": 12,
         "x": 0,
-        "y": 32
+        "y": 34
       },
       "targets": [
         {
@@ -659,7 +659,7 @@
         "h": 10,
         "w": 12,
         "x": 12,
-        "y": 32
+        "y": 34
       },
       "targets": [
         {
@@ -676,7 +676,7 @@
       "title": "Workloads",
       "gridPos": {
         "x": 0,
-        "y": 42,
+        "y": 44,
         "h": 1,
         "w": 24
       }
@@ -873,10 +873,10 @@
       },
       "interval": "15s",
       "gridPos": {
-        "h": 10,
+        "h": 18,
         "w": 8,
         "x": 0,
-        "y": 43
+        "y": 45
       },
       "targets": [
         {
@@ -991,10 +991,10 @@
       },
       "interval": "15s",
       "gridPos": {
-        "h": 10,
+        "h": 18,
         "w": 8,
         "x": 8,
-        "y": 43
+        "y": 45
       },
       "targets": [
         {
@@ -1014,7 +1014,7 @@
       "options": {
         "legend": {
           "displayMode": "table",
-          "placement": "right",
+          "placement": "bottom",
           "showLegend": true,
           "calcs": ["lastNotNull"]
         },
@@ -1043,22 +1043,22 @@
         "overrides": []
       },
       "id": 15,
-      "title": "Container restarts (lifetime)",
+      "title": "Pod restarts (current pods)",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "interval": "15s",
       "gridPos": {
-        "h": 10,
+        "h": 18,
         "w": 8,
         "x": 16,
-        "y": 43
+        "y": 45
       },
       "targets": [
         {
-          "expr": "sum by(container)(kube_pod_container_status_restarts_total{namespace=\"venue-booking\"})",
-          "legendFormat": "{{container}}"
+          "expr": "sum by(pod)(kube_pod_container_status_restarts_total{namespace=\"venue-booking\",pod!~\"venue-report-.*\"})",
+          "legendFormat": "{{pod}}"
         }
       ]
     },
@@ -1070,7 +1070,7 @@
       "title": "Background jobs",
       "gridPos": {
         "x": 0,
-        "y": 53,
+        "y": 63,
         "h": 1,
         "w": 24
       }
@@ -1165,10 +1165,10 @@
       },
       "interval": "15s",
       "gridPos": {
-        "h": 8,
+        "h": 10,
         "w": 12,
         "x": 0,
-        "y": 54
+        "y": 64
       },
       "targets": [
         {
@@ -1280,10 +1280,10 @@
       },
       "interval": "15s",
       "gridPos": {
-        "h": 8,
+        "h": 10,
         "w": 12,
         "x": 12,
-        "y": 54
+        "y": 64
       },
       "targets": [
         {

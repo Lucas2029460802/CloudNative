@@ -252,7 +252,7 @@ const dashboard = new DashboardBuilder("Venue Booking")
       title: "Booking activity",
       unit: "ops",
       w: 24,
-      h: 8,
+      h: 10,
       series: [
         {
           expr: `sum(rate(venue_reservations_created_total{${A}}${W}))`,
@@ -315,7 +315,7 @@ const dashboard = new DashboardBuilder("Venue Booking")
       title: "Replicas desired vs available",
       unit: "short",
       w: 8,
-      h: 10,
+      h: 18,
       decimals: 0,
       min: 0,
       // Available first, desired last: later series are drawn on top.
@@ -361,7 +361,7 @@ const dashboard = new DashboardBuilder("Venue Booking")
       title: "DaemonSet desired vs ready",
       unit: "short",
       w: 8,
-      h: 10,
+      h: 18,
       decimals: 0,
       min: 0,
       series: [
@@ -385,19 +385,19 @@ const dashboard = new DashboardBuilder("Venue Booking")
 
   .withPanel(
     timeseries({
-      title: "Container restarts (lifetime)",
+      title: "Pod restarts (current pods)",
       unit: "short",
       w: 8,
-      h: 10,
+      h: 18,
       decimals: 0,
       min: 0,
       series: [
         {
-          expr: `sum by(container)(kube_pod_container_status_restarts_total{${N}})`,
-          legend: "{{container}}",
+          expr: `sum by(pod)(kube_pod_container_status_restarts_total{${N},pod!~"venue-report-.*"})`,
+          legend: "{{pod}}",
         },
       ],
-      legend: { placement: LegendPlacement.Right, calcs: ["lastNotNull"] },
+      legend: { placement: LegendPlacement.Bottom, calcs: ["lastNotNull"] },
     })
   )
 
@@ -407,7 +407,7 @@ const dashboard = new DashboardBuilder("Venue Booking")
       title: "Report Jobs",
       unit: "short",
       w: 12,
-      h: 8,
+      h: 10,
       decimals: 0,
       min: 0,
       series: [
@@ -438,7 +438,7 @@ const dashboard = new DashboardBuilder("Venue Booking")
       title: "CronJob age (every 2 min)",
       unit: "suffix: s",
       w: 12,
-      h: 8,
+      h: 10,
       decimals: 0,
       series: [
         {
