@@ -27,14 +27,8 @@ defaultRules:
     kubeSchedulerRecording: false
     etcd: false
     kubeProxy: false
-
-grafana:
-  sidecar:
-    dashboards: # chart defaults, stated because observability/kustomization.yaml relies on them
-      enabled: true
-      label: grafana_dashboard
-      labelValue: "1"
-      searchNamespace: ALL
+  disabled:
+    PrometheusNotConnectedToAlertmanagers: true # no Alertmanager in this lab
 
 prometheus:
   prometheusSpec:
