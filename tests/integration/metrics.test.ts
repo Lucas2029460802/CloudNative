@@ -142,6 +142,9 @@ it("scrapes reservation outcomes and HTTP durations with bounded labels", async 
     "POST /reservations/{id}/cancel 200": 2,
   })
   expect(scrape).toMatch(
+    /^http_server_request_duration_bucket\{.*le="0\.001"\} \d+$/m
+  )
+  expect(scrape).toMatch(
     /^http_server_request_duration_bucket\{.*le="0\.005"\} \d+$/m
   )
   expect(scrape).toMatch(
