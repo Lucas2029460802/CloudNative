@@ -15,9 +15,9 @@ A4_MM = (210, 297)
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Layout:
-    """Page geometry. CSS zoom scales StackEdit's 16 px text; 0.8 prints it at 9.6 pt."""
+    """Page geometry. CSS zoom scales StackEdit's 16 px text; 0.875 prints it at 10.5 pt."""
 
-    zoom: float = 0.8
+    zoom: float = 0.875
     margin_x_mm: float = 18
     margin_y_mm: float = 16
     image_share: float = 0.75  # tallest image, as a share of the printable height

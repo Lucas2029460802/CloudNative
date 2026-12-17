@@ -4,7 +4,7 @@ Prints the lab reports in `docs/` to A4 PDFs. It renders the Markdown the way St
 
 On top of StackEdit's look, the layout is tuned for reports full of command output and screenshots:
 
-- 18 mm side margins and 9.6 pt body text.
+- 18 mm side margins and 10.5 pt body text.
 - A code block wider than the page shrinks until its longest line fits, down to about 6 pt. Past that, lines wrap with a hanging indent, so no output is cut off.
 - Images are capped at three quarters of a page and stay with their caption.
 - Headings stay with the block after them, and table rows are not split across pages.
