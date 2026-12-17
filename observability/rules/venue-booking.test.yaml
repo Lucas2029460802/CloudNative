@@ -1,0 +1,132 @@
+# Run from this folder; promtool needs the PrometheusRule .spec as a plain rules file:
+#   bun -e 'import {parse} from "yaml"; import {readFileSync, writeFileSync} from "node:fs"; writeFileSync(process.argv[1], JSON.stringify(parse(readFileSync("venue-booking.yaml", "utf8")).spec))' rules.tmp.yaml
+#   MSYS_NO_PATHCONV=1 docker run --rm --entrypoint promtool -v "$PWD:/work" -w /work prom/prometheus:v3.16.0 test rules venue-booking.test.yaml
+# (JSON is valid YAML, so rules.tmp.yaml needs no YAML writer.)
+rule_files:
+  - rules.tmp.yaml
+
+evaluation_interval: 15s
+
+tests:
+  # ApiUnderReplicated: 2 of 3 available fires; 3 of 3 stays quiet.
+  - interval: 15s
+    input_series:
+      - series: kube_deployment_spec_replicas{namespace="venue-booking",deployment="api"}
+        values: "3x8"
+      - series: kube_deployment_status_replicas_available{namespace="venue-booking",deployment="api"}
+        values: "3 3 2 2 2 2 3 3 3"
+    alert_rule_test:
+      - eval_time: 15s
+        alertname: ApiUnderReplicated
+        exp_alerts: []
+      - eval_time: 60s
+        alertname: ApiUnderReplicated
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              team: venue-booking
+              namespace: venue-booking
+              deployment: api
+            exp_annotations:
+              summary: API below desired replicas
+              description: Deployment api has 2 available replicas, below the desired count.
+      - eval_time: 120s
+        alertname: ApiUnderReplicated
+        exp_alerts: []
+
+  # ApiUnavailable: zero ready for over 30s fires; one ready stays quiet.
+  - interval: 15s
+    input_series:
+      - series: kube_deployment_status_replicas_ready{namespace="venue-booking",deployment="api"}
+        values: "1 1 0 0 0 0 0 1 1"
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: ApiUnavailable
+        exp_alerts: []
+      - eval_time: 90s
+        alertname: ApiUnavailable
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              team: venue-booking
+              namespace: venue-booking
+              deployment: api
+            exp_annotations:
+              summary: No ready API pod
+              description: Deployment api has 0 ready replicas.
+      - eval_time: 120s
+        alertname: ApiUnavailable
+        exp_alerts: []
+
+  # PostgresUnavailable: same shape for the StatefulSet.
+  - interval: 15s
+    input_series:
+      - series: kube_statefulset_status_replicas_ready{namespace="venue-booking",statefulset="postgres"}
+        values: "1 1 0 0 0 0 0 1 1"
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: PostgresUnavailable
+        exp_alerts: []
+      - eval_time: 90s
+        alertname: PostgresUnavailable
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              team: venue-booking
+              namespace: venue-booking
+              statefulset: postgres
+            exp_annotations:
+              summary: Database unavailable
+              description: StatefulSet postgres has 0 ready replicas.
+      - eval_time: 120s
+        alertname: PostgresUnavailable
+        exp_alerts: []
+
+  # ApiHigh5xx: 50% 5xx fires; 409-only traffic stays quiet. Counters grow per 15s step.
+  - interval: 15s
+    input_series:
+      - series: http_server_request_duration_count{namespace="venue-booking",service="api",http_response_status_code="500"}
+        values: "0+5x12"
+      - series: http_server_request_duration_count{namespace="venue-booking",service="api",http_response_status_code="201"}
+        values: "0+5x12"
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: ApiHigh5xx
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              team: venue-booking
+            exp_annotations:
+              summary: Server errors exceed 5% of API requests
+              description: The API 5xx ratio over the last minute is 50%.
+  - interval: 15s
+    input_series:
+      - series: http_server_request_duration_count{namespace="venue-booking",service="api",http_response_status_code="409"}
+        values: "0+5x12"
+      - series: http_server_request_duration_count{namespace="venue-booking",service="api",http_response_status_code="201"}
+        values: "0+5x12"
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: ApiHigh5xx
+        exp_alerts: []
+
+  # ReportJobFailed: a failed venue-report Job fires; a failed unrelated Job stays quiet.
+  - interval: 15s
+    input_series:
+      - series: kube_job_failed{namespace="venue-booking",job_name="venue-report-123",condition="true"}
+        values: "0 0 1 1 1 1"
+      - series: kube_job_failed{namespace="venue-booking",job_name="venue-load",condition="true"}
+        values: "1x5"
+    alert_rule_test:
+      - eval_time: 60s
+        alertname: ReportJobFailed
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              team: venue-booking
+              namespace: venue-booking
+              job_name: venue-report-123
+              condition: "true"
+            exp_annotations:
+              summary: Report Job failed
+              description: Job venue-report-123 failed.

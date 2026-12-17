@@ -1,0 +1,18 @@
+# Deploy with: kubectl apply -k observability   (after the kube-prometheus-stack install)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: monitoring
+
+resources:
+  - rules/venue-booking.yaml
+
+# Stable name: a hash suffix would make the Grafana sidecar import a new copy on every edit.
+configMapGenerator:
+  - name: venue-booking-dashboard
+    files:
+      - dashboards/venue-booking.json
+    options:
+      disableNameSuffixHash: true
+      labels:
+        grafana_dashboard: "1"

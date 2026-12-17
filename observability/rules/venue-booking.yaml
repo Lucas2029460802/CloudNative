@@ -1,0 +1,57 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: venue-booking
+  namespace: monitoring
+  labels:
+    release: kps
+spec:
+  groups:
+    - name: venue-booking
+      interval: 15s
+      rules:
+        - alert: ApiUnderReplicated
+          expr: kube_deployment_status_replicas_available{namespace="venue-booking",deployment="api"} < kube_deployment_spec_replicas{namespace="venue-booking",deployment="api"}
+          for: 15s
+          labels:
+            team: venue-booking
+            severity: warning
+          annotations:
+            summary: API below desired replicas
+            description: Deployment api has {{ $value }} available replicas, below the desired count.
+        - alert: ApiUnavailable
+          expr: kube_deployment_status_replicas_ready{namespace="venue-booking",deployment="api"} == 0
+          for: 30s
+          labels:
+            team: venue-booking
+            severity: critical
+          annotations:
+            summary: No ready API pod
+            description: Deployment api has {{ $value }} ready replicas.
+        - alert: PostgresUnavailable
+          expr: kube_statefulset_status_replicas_ready{namespace="venue-booking",statefulset="postgres"} == 0
+          for: 30s
+          labels:
+            team: venue-booking
+            severity: critical
+          annotations:
+            summary: Database unavailable
+            description: StatefulSet postgres has {{ $value }} ready replicas.
+        - alert: ApiHigh5xx
+          expr: sum(rate(http_server_request_duration_count{namespace="venue-booking",service="api",http_response_status_code=~"5.."}[1m])) / sum(rate(http_server_request_duration_count{namespace="venue-booking",service="api"}[1m])) > 0.05
+          for: 15s
+          labels:
+            team: venue-booking
+            severity: warning
+          annotations:
+            summary: Server errors exceed 5% of API requests
+            description: The API 5xx ratio over the last minute is {{ $value | humanizePercentage }}.
+        - alert: ReportJobFailed
+          expr: kube_job_failed{namespace="venue-booking",job_name=~"venue-report-.*",condition="true"} == 1
+          for: 15s
+          labels:
+            team: venue-booking
+            severity: warning
+          annotations:
+            summary: Report Job failed
+            description: Job {{ $labels.job_name }} failed.

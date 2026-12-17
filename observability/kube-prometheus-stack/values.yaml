@@ -1,0 +1,50 @@
+# Install (chart 93.4.0, release "kps", namespace "monitoring"):
+#   helm upgrade --install kps oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack \
+#     --version 93.4.0 -n monitoring --create-namespace -f observability/kube-prometheus-stack/values.yaml
+#   kubectl apply -k deploy/k8s/monitoring
+#   kubectl apply -k observability
+# The *SelectorNilUsesHelmValues settings stay true, so our ServiceMonitor and PrometheusRule carry `release: kps`.
+# The Grafana admin password is generated into Secret kps-grafana (key admin-password).
+
+# minikube has no separate control-plane endpoints to scrape, and the lab needs no Alertmanager.
+alertmanager:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kubeProxy:
+  enabled: false
+
+# Rules for the disabled components would only alert on missing targets.
+defaultRules:
+  rules:
+    alertmanager: false
+    kubeControllerManager: false
+    kubeSchedulerAlerting: false
+    kubeSchedulerRecording: false
+    etcd: false
+    kubeProxy: false
+
+grafana:
+  sidecar:
+    dashboards: # chart defaults, stated because observability/kustomization.yaml relies on them
+      enabled: true
+      label: grafana_dashboard
+      labelValue: "1"
+      searchNamespace: ALL
+
+prometheus:
+  prometheusSpec:
+    scrapeInterval: 15s
+    evaluationInterval: 15s
+    retention: 24h
+    retentionSize: 2GB
+    resources:
+      requests:
+        cpu: 250m
+        memory: 512Mi
+      limits:
+        memory: 2Gi
