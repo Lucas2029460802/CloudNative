@@ -9,6 +9,7 @@ metadata:
     app.kubernetes.io/component: load-test
 spec:
   backoffLimit: 0
+
   template:
     metadata:
       labels:
@@ -27,6 +28,7 @@ spec:
           volumeMounts:
             - name: script
               mountPath: /scripts
+
       volumes:
         - name: script
           configMap:

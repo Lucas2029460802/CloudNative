@@ -1,9 +1,12 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
+
 namespace: venue-load
+
 resources:
   - namespace.yaml
   - load-test-job.yaml
+
 configMapGenerator:
   - name: venue-load-script
     files:
