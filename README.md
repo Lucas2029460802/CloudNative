@@ -2,7 +2,7 @@
 
 [English](README.en.md) | [简体中文](README.md)
 
-复旦大学《CS30074 云原生软件技术》实验一、实验二的全栈场地预约系统。
+复旦大学《CS30074 云原生软件技术》实验一至实验三的全栈场地预约系统。
 
 用户选择日期，查看各场地何时空闲，预约时段，并获得预约编号，之后可凭编号查询或取消预约。前端、Web API 和 PostgreSQL 分别运行在独立容器中，由 Docker Compose 编排；同一套镜像也可部署到 Kubernetes（minikube）。
 
@@ -32,6 +32,13 @@ docker compose up --build -d
 
 ## 系统架构
 
+实验三的统一架构图：应用、数据库、Job 与日志链路，以及 Prometheus 和 Grafana 如何采集和展示指标。灰色实线表示应用流量、SQL、创建 Job 和日志；青色线表示指标进入 Prometheus 并送到 Grafana；虚线表示配置。
+
+<!-- 源文件：docs/report-assets/diagrams/lab3-architecture.mmd，用 `bun run diagrams` 重新渲染 -->
+<img src="docs/report-assets/diagrams/lab3-architecture.png" width="900" alt="统一架构图：浏览器访问 web 和 api，api 访问 postgres 并创建报表 Job，fluent-bit 收集日志；Prometheus 按 ServiceMonitor 抓取 api 的指标，并抓取 kube-state-metrics、node-exporter 和 kubelet，Grafana 读取 Prometheus，k6 Job 向 api 施压">
+
+下面是实验一、实验二的架构图。
+
 <!-- 源文件：docs/report-assets/diagrams/lab1-runtime.mmd，用 `bun run diagrams` 重新渲染 -->
 <img src="docs/report-assets/diagrams/lab1-runtime.png" width="450" alt="Docker Compose 运行时：浏览器经主机 8080 端口访问 frontend（frontend-net），frontend 把 /api 反向代理到同时接入两个网络的 api，api 经 backend-net 连接挂载命名卷 database-data 的 database">
 
@@ -58,18 +65,20 @@ docker compose up --build -d
 
 ## 技术栈
 
-| 层次       | 技术                                                                         |
-| ---------- | ---------------------------------------------------------------------------- |
-| 前端       | React 19、TypeScript、Vite 8                                                 |
-| 路由与数据 | TanStack Router、TanStack Query、TanStack Form                               |
-| UI 与样式  | shadcn/ui、Base UI、Tailwind CSS v4                                          |
-| 国际化     | i18next、react-i18next                                                       |
-| 后端       | Node.js、Hono、oRPC、Zod                                                     |
-| 数据库     | PostgreSQL 18、Drizzle ORM                                                   |
-| 包管理     | Bun Workspaces                                                               |
-| 代码质量   | Oxlint、Oxfmt、Knip                                                          |
-| 测试       | Vitest、Playwright、axe-core、Lighthouse CI                                  |
-| 基础设施   | Docker、Docker Compose、Nginx、Kubernetes（minikube）、Kustomize、Fluent Bit |
+| 层次         | 技术                                                                                                                         |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| 前端         | React 19、TypeScript、Vite 8                                                                                                 |
+| 路由与数据   | TanStack Router、TanStack Query、TanStack Form                                                                               |
+| UI 与样式    | shadcn/ui、Base UI、Tailwind CSS v4                                                                                          |
+| 国际化       | i18next、react-i18next                                                                                                       |
+| 后端         | Node.js、Hono、oRPC、Zod                                                                                                     |
+| 数据库       | PostgreSQL 18、Drizzle ORM                                                                                                   |
+| 包管理       | Bun Workspaces                                                                                                               |
+| 代码质量     | Oxlint、Oxfmt、Knip                                                                                                          |
+| 测试         | Vitest、Playwright、axe-core、Lighthouse CI                                                                                  |
+| 基础设施     | Docker、Docker Compose、Nginx、Kubernetes（minikube）、Kustomize、Fluent Bit                                                 |
+| 可观测性     | OpenTelemetry SDK 与 Prometheus exporter、@hono/otel、kube-prometheus-stack（Prometheus、Grafana、kube-state-metrics）、Helm |
+| 仪表盘与压测 | Grafana Foundation SDK（以代码生成 Dashboard）、k6                                                                           |
 
 ## 目录结构
 
@@ -96,7 +105,15 @@ docker compose up --build -d
 ├── deploy/
 │   ├── api/Dockerfile        # API 多阶段构建镜像
 │   ├── k8s/                  # Kubernetes 清单（Kustomize）与部署说明
+│   │   └── monitoring/       # ServiceMonitor（实验三，单独应用）
 │   └── web/                  # 前端多阶段构建镜像 + nginx 配置模板
+├── observability/            # 实验三：可观测性
+│   ├── kube-prometheus-stack/ # Helm values（安装命令在文件头部）
+│   ├── rules/                # PrometheusRule 告警规则 + promtool 规则测试
+│   ├── dashboards/           # 以代码生成的 Grafana Dashboard（.ts 生成 .json）
+│   ├── check-panels.ts       # 对 Prometheus 运行每个面板的查询
+│   └── kustomization.yaml    # 规则和 Dashboard ConfigMap
+├── scripts/                  # load-test.ts（k6 压测）、其 Job 清单、图表渲染脚本
 ├── tests/                    # unit/、integration/（Vitest），e2e/（Playwright）
 ├── compose.yaml              # frontend、api、database
 ├── compose.dev.yaml          # 开发用覆盖文件：把 PostgreSQL 发布到 127.0.0.1
@@ -172,7 +189,7 @@ API 还读取以下报表变量，均为可选，不在 `.env` 中。Compose 不
 
 两个 Dockerfile 都以仓库根目录为构建上下文，并共用根目录的 `.dockerignore`，排除 `node_modules`、构建产物、`.env` 文件、Git 数据、测试和文档。
 
-- `deploy/api/Dockerfile`：第一阶段（`oven/bun:1.4.5-alpine`）按锁文件只安装 API 所需的依赖，并用 `bun build` 把 API 和报表 Worker 分别打包成 `dist/server.js` 与 `dist/report.js`。运行阶段（`node:26.13.1-alpine3.24`）只包含这两个文件和 SQL 迁移，没有源码、`node_modules` 或构建工具；以非 root 的 `node` 用户运行，监听 3000 端口。
+- `deploy/api/Dockerfile`：第一阶段（`oven/bun:1.4.5-alpine`）按锁文件只安装 API 所需的依赖，并用 `bun build` 把 API 和报表 Worker 分别打包成 `dist/server.js` 与 `dist/report.js`。运行阶段（`node:26.13.1-alpine3.24`）只包含这两个文件和 SQL 迁移，没有源码、`node_modules` 或构建工具；以非 root 的 `node` 用户运行，监听 3000 端口，指标在 9464 端口的 `/metrics`。
 - `deploy/web/Dockerfile`：第一阶段用 Vite 构建 React 应用。运行阶段（`nginxinc/nginx-unprivileged:1.31.7-alpine3.24`）以 uid 101 在 8080 端口提供静态文件，把 `/api/` 转发到 `API_UPSTREAM`（默认 `http://api:3000`），并把前端路由回退到 `index.html`。代理在每次请求时解析 API 主机名，因此 API 容器重建后仍能连上。
 
 单独构建镜像：
@@ -190,8 +207,8 @@ docker build -f deploy/web/Dockerfile -t venue-booking/frontend:1.0.0 .
 前置条件：minikube v1.39（`minikube start`，已在 Kubernetes v1.37 上验证）、kubectl、Docker，以及根目录的 `.env`（Compose 构建镜像时需要）。命令在 Git Bash 或 WSL 中执行。
 
 ```bash
-IMAGE_TAG=2.0.0 docker compose build api frontend
-minikube image load venue-booking/api:2.0.0 venue-booking/frontend:2.0.0
+IMAGE_TAG=3.0.1 docker compose build api frontend
+minikube image load venue-booking/api:3.0.1 venue-booking/frontend:3.0.1
 cp deploy/k8s/secret.env.example deploy/k8s/secret.env
 kubectl apply -k deploy/k8s
 minikube service web -n venue-booking --url
@@ -417,6 +434,84 @@ docker volume ls
 ## 实验二验收
 
 实验二的部署、验证步骤和截图证据见 [docs/lab-2-report.md](docs/lab-2-report.md)，实验要求见 [docs/lab-2.md](docs/lab-2.md)；可在集群上逐条复现的命令见 [deploy/k8s/README.md](deploy/k8s/README.md)。
+
+## 实验三验收
+
+实验三为 Kubernetes 上的系统加装监控：API 导出 Prometheus 指标，kube-prometheus-stack 负责采集、告警和展示，Grafana Dashboard 和 k6 压测都以代码保存。实验结果、截图和分析见 [docs/lab3-report.md](docs/lab3-report.md)，实验要求见 [docs/lab-3.md](docs/lab-3.md)。以下命令在已部署实验二系统（API 镜像 `3.0.1`）的 minikube 上执行。
+
+安装 kube-prometheus-stack（Helm 3.8 及以上，命令也写在 `observability/kube-prometheus-stack/values.yaml` 的开头），再应用 ServiceMonitor、告警规则和 Dashboard：
+
+```bash
+helm upgrade --install kps oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack \
+  --version 93.4.0 -n monitoring --create-namespace -f observability/kube-prometheus-stack/values.yaml
+kubectl apply -k deploy/k8s/monitoring
+kubectl apply -k observability
+```
+
+`kubectl -n monitoring get pods` 应显示 Grafana、operator、kube-state-metrics、node-exporter 和 Prometheus 都是 `Running`。ServiceMonitor 不在 `deploy/k8s` 中，因为没有安装 Prometheus Operator 的集群（例如 CI 的 kind）没有它的 CRD。
+
+用 port-forward 访问 Prometheus 和 Grafana（各占一个终端）：
+
+```bash
+kubectl -n monitoring port-forward svc/kps-kube-prometheus-stack-prometheus 9090:9090
+```
+
+```bash
+kubectl -n monitoring port-forward svc/kps-grafana 3000:80
+```
+
+- Prometheus <http://localhost:9090>：Status 下的 Target health 中，`serviceMonitor/monitoring/api/0` 应有 3 个 `UP`（每个 API Pod 一个）；Status 下的 Rules 中，`venue-booking` 组应有 5 条规则。
+- Grafana <http://localhost:3000>：用户名 `admin`，密码由 chart 生成，保存在 Secret `kps-grafana`：
+
+```bash
+kubectl -n monitoring get secret kps-grafana -o jsonpath='{.data.admin-password}' | base64 -d
+```
+
+在 Dashboards 中打开 venue-booking（由 sidecar 从 ConfigMap `venue-booking-dashboard` 导入）。
+
+Dashboard 由 `observability/dashboards/venue-booking.ts` 用 Grafana Foundation SDK 生成，不手写 JSON。修改后重新生成并重新应用；`check-panels` 对 Prometheus 运行每个面板的查询，有报错、空结果或没有有限值的面板会使它失败，所以请在压测期间或之后运行：
+
+```bash
+bun run dashboard
+kubectl apply -k observability
+PROM_URL=http://localhost:9090 bun run check-panels
+```
+
+告警规则的单元测试（需要 Docker；先把 PrometheusRule 的 `.spec` 导出为 promtool 能读的规则文件，命令见 `observability/rules/venue-booking.test.yaml` 的开头）：
+
+```bash
+cd observability/rules
+bun -e 'import {parse} from "yaml"; import {readFileSync, writeFileSync} from "node:fs"; writeFileSync(process.argv[1], JSON.stringify(parse(readFileSync("venue-booking.yaml", "utf8")).spec))' rules.tmp.yaml
+MSYS_NO_PATHCONV=1 docker run --rm --entrypoint promtool -v "$PWD:/work" -w /work prom/prometheus:v3.16.0 test rules venue-booking.test.yaml
+rm rules.tmp.yaml
+```
+
+输出末尾应为 `SUCCESS`。
+
+用 k6 压测（命名空间 `venue-load`；脚本放在 ConfigMap 中，用 `grafana/k6:2.4.0` 镜像运行 `scripts/load-test.ts`，约 8 分钟，9 个虚拟用户经 Service `api` 请求，其中包含故意的同时段冲突，因此会有 409）：
+
+```bash
+kubectl delete job venue-load -n venue-load --ignore-not-found
+kubectl apply -k scripts
+kubectl -n venue-load logs -f job/venue-load
+```
+
+日志末尾的 k6 摘要给出请求数、失败率和 p95；在 Dashboard 中应看到每个 API Pod 约 10 req/s、409 与 5xx 分开显示。
+
+故障实验（C1、C2）在压测期间进行，观察 Dashboard 和告警：
+
+```bash
+# C1：删除一个 API Pod。ReplicaSet 在几秒内补上新 Pod，三个 Pod 的请求速率交接，没有告警
+kubectl -n venue-booking delete pod <api-pod-name>
+
+# C2：停掉数据库。API 就绪探针失败，Pod 全部 NotReady，请求速率降到 0
+kubectl -n venue-booking scale sts/postgres --replicas=0
+# 观察 PostgresUnavailable、ApiUnderReplicated、ApiUnavailable 变为 firing，约 3 分钟后恢复
+kubectl -n venue-booking scale sts/postgres --replicas=1
+kubectl -n venue-booking rollout status deploy/api
+```
+
+C2 恢复后，按计划（每 2 分钟）运行的 `venue-report` CronJob 可能留下失败的 Job，`ReportJobFailed` 会因此触发；删除该 Job 后告警消失。删除前可用 `kubectl -n venue-booking get jobs` 查看。
 
 ## 常见问题
 

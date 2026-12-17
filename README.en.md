@@ -2,7 +2,7 @@
 
 [English](README.en.md) | [简体中文](README.md)
 
-A full-stack venue booking system developed for _CS30074 Cloud-Native Software Technology, Labs 1 and 2_, at Fudan University.
+A full-stack venue booking system developed for _CS30074 Cloud-Native Software Technology, Labs 1 to 3_, at Fudan University.
 
 People pick a day, see when each campus venue is free, book a time slot, and get a reservation number they can use to look up or cancel the booking. The frontend, the Web API, and PostgreSQL each run in their own container under Docker Compose; the same images also deploy to Kubernetes (minikube).
 
@@ -15,6 +15,13 @@ People pick a day, see when each campus venue is free, book a time slot, and get
 - English and Simplified Chinese, light and dark themes, works on phones
 
 ## Architecture
+
+The unified Lab 3 architecture: the application, database, Jobs and log path, plus how Prometheus and Grafana collect and display the metrics. Grey solid edges are app traffic, SQL, Job creation and logs; teal edges are metrics into Prometheus and on to Grafana; dashed edges are configuration.
+
+<!-- Source: docs/report-assets/diagrams/lab3-architecture.en.mmd; re-render with `bun run diagrams` -->
+<img src="docs/report-assets/diagrams/lab3-architecture.en.png" width="900" alt="Unified architecture: the browser reaches web and api, api talks to postgres and creates report Jobs, fluent-bit collects logs; Prometheus scrapes api (selected by a ServiceMonitor), kube-state-metrics, node-exporter and kubelet, Grafana reads Prometheus, and a k6 Job loads api">
+
+The Lab 1 and Lab 2 architecture diagrams follow.
 
 <!-- Source: docs/report-assets/diagrams/lab1-runtime.en.mmd; re-render with `bun run diagrams` -->
 <img src="docs/report-assets/diagrams/lab1-runtime.en.png" width="450" alt="Docker Compose runtime: the browser reaches frontend (frontend-net) on host port 8080, frontend proxies /api to api on both networks, and api reaches database over backend-net; database mounts the named volume database-data">
@@ -42,18 +49,20 @@ The same component goes by different names in different places:
 
 ## Tech stack
 
-| Layer                | Technologies                                                                |
-| -------------------- | --------------------------------------------------------------------------- |
-| Frontend             | React 19, TypeScript, Vite 8                                                |
-| Routing & data       | TanStack Router, TanStack Query, TanStack Form                              |
-| UI & styling         | shadcn/ui, Base UI, Tailwind CSS v4                                         |
-| Internationalization | i18next, react-i18next                                                      |
-| Backend              | Node.js, Hono, oRPC, Zod                                                    |
-| Database             | PostgreSQL 18, Drizzle ORM                                                  |
-| Package management   | Bun Workspaces                                                              |
-| Code quality         | Oxlint, Oxfmt, Knip                                                         |
-| Testing              | Vitest, Playwright, axe-core, Lighthouse CI                                 |
-| Infrastructure       | Docker, Docker Compose, Nginx, Kubernetes (minikube), Kustomize, Fluent Bit |
+| Layer                | Technologies                                                                                                                 |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Frontend             | React 19, TypeScript, Vite 8                                                                                                 |
+| Routing & data       | TanStack Router, TanStack Query, TanStack Form                                                                               |
+| UI & styling         | shadcn/ui, Base UI, Tailwind CSS v4                                                                                          |
+| Internationalization | i18next, react-i18next                                                                                                       |
+| Backend              | Node.js, Hono, oRPC, Zod                                                                                                     |
+| Database             | PostgreSQL 18, Drizzle ORM                                                                                                   |
+| Package management   | Bun Workspaces                                                                                                               |
+| Code quality         | Oxlint, Oxfmt, Knip                                                                                                          |
+| Testing              | Vitest, Playwright, axe-core, Lighthouse CI                                                                                  |
+| Infrastructure       | Docker, Docker Compose, Nginx, Kubernetes (minikube), Kustomize, Fluent Bit                                                  |
+| Observability        | OpenTelemetry SDK and Prometheus exporter, @hono/otel, kube-prometheus-stack (Prometheus, Grafana, kube-state-metrics), Helm |
+| Dashboards & load    | Grafana Foundation SDK (dashboard as code), k6                                                                               |
 
 ## Repository structure
 
@@ -80,7 +89,15 @@ The same component goes by different names in different places:
 ├── deploy/
 │   ├── api/Dockerfile        # Multi-stage API image
 │   ├── k8s/                  # Kubernetes manifests (Kustomize) and deployment guide
+│   │   └── monitoring/       # ServiceMonitor (Lab 3, applied separately)
 │   └── web/                  # Multi-stage frontend image + nginx config template
+├── observability/            # Lab 3: observability
+│   ├── kube-prometheus-stack/ # Helm values (install command at the top)
+│   ├── rules/                # PrometheusRule alerts + promtool rule tests
+│   ├── dashboards/           # Grafana dashboard as code (.ts generates .json)
+│   ├── check-panels.ts       # Runs every panel's query against Prometheus
+│   └── kustomization.yaml    # Rules and dashboard ConfigMap
+├── scripts/                  # load-test.ts (k6), its Job manifests, diagram renderer
 ├── tests/                    # unit/, integration/ (Vitest), e2e/ (Playwright)
 ├── compose.yaml              # frontend, api, database
 ├── compose.dev.yaml          # Development override: publishes PostgreSQL on 127.0.0.1
@@ -156,7 +173,7 @@ The API also reads these optional report variables, which are not in `.env`. Com
 
 Both Dockerfiles use the repository root as build context and a root `.dockerignore` that excludes `node_modules`, build output, `.env` files, Git data, tests, and docs.
 
-- `deploy/api/Dockerfile`: stage one (`oven/bun:1.4.5-alpine`) installs only the API's workspace dependencies from the lockfile and bundles the API and the report worker with `bun build` into `dist/server.js` and `dist/report.js`. The runtime stage (`node:26.13.1-alpine3.24`) contains just those bundles and the SQL migrations: no source code, `node_modules`, or build tools. It runs as the unprivileged `node` user and listens on port 3000.
+- `deploy/api/Dockerfile`: stage one (`oven/bun:1.4.5-alpine`) installs only the API's workspace dependencies from the lockfile and bundles the API and the report worker with `bun build` into `dist/server.js` and `dist/report.js`. The runtime stage (`node:26.13.1-alpine3.24`) contains just those bundles and the SQL migrations: no source code, `node_modules`, or build tools. It runs as the unprivileged `node` user, listens on port 3000 and serves metrics on port 9464 at `/metrics`.
 - `deploy/web/Dockerfile`: stage one builds the React app with Vite. The runtime stage (`nginxinc/nginx-unprivileged:1.31.7-alpine3.24`) serves the static files as uid 101 on port 8080, proxies `/api/` to `API_UPSTREAM` (default `http://api:3000`), and falls back to `index.html` for client-side routes. The proxy resolves the API host per request, so a recreated API container is found again.
 
 To build an image on its own:
@@ -174,8 +191,8 @@ docker build -f deploy/web/Dockerfile -t venue-booking/frontend:1.0.0 .
 Prerequisites: minikube v1.39 (`minikube start`; verified on Kubernetes v1.37), kubectl, Docker, and `.env` in the repository root (Compose needs it to build the images). Run the commands in Git Bash or WSL.
 
 ```bash
-IMAGE_TAG=2.0.0 docker compose build api frontend
-minikube image load venue-booking/api:2.0.0 venue-booking/frontend:2.0.0
+IMAGE_TAG=3.0.1 docker compose build api frontend
+minikube image load venue-booking/api:3.0.1 venue-booking/frontend:3.0.1
 cp deploy/k8s/secret.env.example deploy/k8s/secret.env
 kubectl apply -k deploy/k8s
 minikube service web -n venue-booking --url
@@ -401,6 +418,84 @@ The output lists `venue-booking_database-data`.
 ## Lab 2 acceptance
 
 The deployment, verification steps, and screenshot evidence are in [docs/lab-2-report.md](docs/lab-2-report.md); the lab specification is [docs/lab-2.md](docs/lab-2.md). The cluster commands to reproduce each check are in [deploy/k8s/README.md](deploy/k8s/README.md).
+
+## Lab 3 checks
+
+Lab 3 adds monitoring to the Kubernetes deployment: the API exports Prometheus metrics, kube-prometheus-stack collects, alerts and displays them, and both the Grafana dashboard and the k6 load test are kept as code. Results, screenshots and analysis are in [docs/lab3-report.md](docs/lab3-report.md); the lab specification is [docs/lab-3.md](docs/lab-3.md). The commands below run on a minikube cluster that already has the Lab 2 system deployed (API image `3.0.1`).
+
+Install kube-prometheus-stack (Helm 3.8 or newer; the command is also at the top of `observability/kube-prometheus-stack/values.yaml`), then apply the ServiceMonitor, the alert rules and the dashboard:
+
+```bash
+helm upgrade --install kps oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack \
+  --version 93.4.0 -n monitoring --create-namespace -f observability/kube-prometheus-stack/values.yaml
+kubectl apply -k deploy/k8s/monitoring
+kubectl apply -k observability
+```
+
+`kubectl -n monitoring get pods` should show Grafana, the operator, kube-state-metrics, node-exporter and Prometheus as `Running`. The ServiceMonitor is not part of `deploy/k8s` because a cluster without the Prometheus Operator (for example the kind cluster in CI) has no CRD for it.
+
+Reach Prometheus and Grafana with port-forwards (one terminal each):
+
+```bash
+kubectl -n monitoring port-forward svc/kps-kube-prometheus-stack-prometheus 9090:9090
+```
+
+```bash
+kubectl -n monitoring port-forward svc/kps-grafana 3000:80
+```
+
+- Prometheus <http://localhost:9090>: under Status, Target health, the pool `serviceMonitor/monitoring/api/0` should show 3 targets `UP` (one per API pod); under Status, Rules, the `venue-booking` group should list 5 rules.
+- Grafana <http://localhost:3000>: user `admin`; the chart generates the password and stores it in Secret `kps-grafana`:
+
+```bash
+kubectl -n monitoring get secret kps-grafana -o jsonpath='{.data.admin-password}' | base64 -d
+```
+
+Open the venue-booking dashboard under Dashboards (the sidecar imports it from ConfigMap `venue-booking-dashboard`).
+
+`observability/dashboards/venue-booking.ts` generates the dashboard with the Grafana Foundation SDK; no JSON is written by hand. After editing it, regenerate and re-apply. `check-panels` runs every panel's query against Prometheus and fails on errors, empty results, or results with no finite value, so run it during or after a load test:
+
+```bash
+bun run dashboard
+kubectl apply -k observability
+PROM_URL=http://localhost:9090 bun run check-panels
+```
+
+Unit-test the alert rules (needs Docker; first export the PrometheusRule `.spec` as a plain rules file for promtool, as described at the top of `observability/rules/venue-booking.test.yaml`):
+
+```bash
+cd observability/rules
+bun -e 'import {parse} from "yaml"; import {readFileSync, writeFileSync} from "node:fs"; writeFileSync(process.argv[1], JSON.stringify(parse(readFileSync("venue-booking.yaml", "utf8")).spec))' rules.tmp.yaml
+MSYS_NO_PATHCONV=1 docker run --rm --entrypoint promtool -v "$PWD:/work" -w /work prom/prometheus:v3.16.0 test rules venue-booking.test.yaml
+rm rules.tmp.yaml
+```
+
+The output should end with `SUCCESS`.
+
+Run the k6 load test (namespace `venue-load`; the script `scripts/load-test.ts` sits in a ConfigMap and runs in the `grafana/k6:2.4.0` image for about 8 minutes, with 9 virtual users calling the `api` Service, including deliberate same-slot collisions, so 409 responses are expected):
+
+```bash
+kubectl delete job venue-load -n venue-load --ignore-not-found
+kubectl apply -k scripts
+kubectl -n venue-load logs -f job/venue-load
+```
+
+The k6 summary at the end of the log gives the request count, failure rate and p95; the dashboard should show about 10 req/s per API pod, with 409 and 5xx on separate series.
+
+Run the fault experiments (C1, C2) during a load test and watch the dashboard and the alerts:
+
+```bash
+# C1: delete one API pod. The ReplicaSet replaces it within seconds, the three pods' request rates hand over, no alert fires
+kubectl -n venue-booking delete pod <api-pod-name>
+
+# C2: stop the database. The API readiness probe fails, all pods go NotReady, the request rate drops to 0
+kubectl -n venue-booking scale sts/postgres --replicas=0
+# PostgresUnavailable, ApiUnderReplicated and ApiUnavailable go firing; hold about 3 minutes, then recover
+kubectl -n venue-booking scale sts/postgres --replicas=1
+kubectl -n venue-booking rollout status deploy/api
+```
+
+After C2, a scheduled `venue-report` CronJob run (every 2 minutes) may leave a failed Job, which fires `ReportJobFailed`; delete that Job to clear the alert. List the Jobs first with `kubectl -n venue-booking get jobs`.
 
 ## Troubleshooting
 
