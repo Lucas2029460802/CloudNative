@@ -1,0 +1,201 @@
+# Captured 2026-12-17 18:37:00 UTC+8 (epoch 1797503820)
+
+## Container images in namespace monitoring
+
+$ kubectl -n monitoring get pods -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{range .spec.containers[*]}{"  "}{.name}{" "}{.image}{"\n"}{end}{end}'
+kps-grafana-679694dfc5-r764l
+  grafana-sc-dashboard quay.io/kiwigrid/k8s-sidecar:2.14.3
+  grafana-sc-datasources quay.io/kiwigrid/k8s-sidecar:2.14.3
+  grafana docker.io/grafana/grafana:13.3.1-distroless
+kps-kube-prometheus-stack-operator-597c48dc56-zwjsm
+  kube-prometheus-stack quay.io/prometheus-operator/prometheus-operator:v0.95.2
+kps-kube-state-metrics-dc46747f8-2g7rk
+  kube-state-metrics registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.20.0
+kps-prometheus-node-exporter-82rrk
+  node-exporter quay.io/prometheus/node-exporter:v1.12.1-distroless
+prometheus-kps-kube-prometheus-stack-prometheus-0
+  prometheus quay.io/prometheus/prometheus:v3.16.0-distroless
+  config-reloader quay.io/prometheus-operator/prometheus-config-reloader:v0.95.2
+
+## Helm release history
+
+$ helm history kps -n monitoring
+REVISION	UPDATED                 	STATUS    	CHART                       	APP VERSION	DESCRIPTION                                                                                                                    
+1       	Thu Dec 17 15:59:09 2026	superseded	kube-prometheus-stack-93.4.0	v0.95.2    	Release "kps" failed: resource Deployment/monitoring/kps-grafana not ready. status: Failed, message: Progress deadline exceeded
+2       	Thu Dec 17 16:22:36 2026	superseded	kube-prometheus-stack-93.4.0	v0.95.2    	Upgrade complete                                                                                                               
+3       	Thu Dec 17 17:01:46 2026	deployed  	kube-prometheus-stack-93.4.0	v0.95.2    	Upgrade complete                                                                                                               
+
+## Generated scrape config, job serviceMonitor/monitoring/api/0 (Prometheus /api/v1/status/config)
+
+$ curl -s localhost:9090/api/v1/status/config  (only the block of this job)
+- job_name: serviceMonitor/monitoring/api/0
+  honor_timestamps: true
+  track_timestamps_staleness: false
+  scrape_interval: 15s
+  scrape_timeout: 5s
+  scrape_protocols:
+  - OpenMetricsText1.0.0
+  - OpenMetricsText0.0.1
+  - PrometheusText1.0.0
+  - PrometheusText0.0.4
+  scrape_native_histograms: false
+  always_scrape_classic_histograms: false
+  convert_classic_histograms_to_nhcb: false
+  metrics_path: /metrics
+  scheme: http
+  enable_compression: true
+  metric_name_validation_scheme: utf8
+  metric_name_escaping_scheme: allow-utf-8
+  extra_scrape_metrics: false
+  follow_redirects: true
+  enable_http2: true
+  relabel_configs:
+  - source_labels: [job]
+    separator: ;
+    target_label: __tmp_prometheus_job_name
+    replacement: $1
+    action: replace
+  - source_labels: [__meta_kubernetes_service_label_app_kubernetes_io_name, __meta_kubernetes_service_labelpresent_app_kubernetes_io_name]
+    separator: ;
+    regex: (api);true
+    replacement: $1
+    action: keep
+  - source_labels: [__meta_kubernetes_endpoint_port_name]
+    separator: ;
+    regex: metrics
+    replacement: $1
+    action: keep
+  - source_labels: [__meta_kubernetes_endpoint_address_target_kind, __meta_kubernetes_endpoint_address_target_name]
+    separator: ;
+    regex: Node;(.*)
+    target_label: node
+    replacement: ${1}
+    action: replace
+  - source_labels: [__meta_kubernetes_endpoint_address_target_kind, __meta_kubernetes_endpoint_address_target_name]
+    separator: ;
+    regex: Pod;(.*)
+    target_label: pod
+    replacement: ${1}
+    action: replace
+  - source_labels: [__meta_kubernetes_namespace]
+    separator: ;
+    target_label: namespace
+    replacement: $1
+    action: replace
+  - source_labels: [__meta_kubernetes_service_name]
+    separator: ;
+    target_label: service
+    replacement: $1
+    action: replace
+  - source_labels: [__meta_kubernetes_pod_name]
+    separator: ;
+    target_label: pod
+    replacement: $1
+    action: replace
+  - source_labels: [__meta_kubernetes_pod_container_name]
+    separator: ;
+    target_label: container
+    replacement: $1
+    action: replace
+  - source_labels: [__meta_kubernetes_pod_phase]
+    separator: ;
+    regex: (Failed|Succeeded)
+    replacement: $1
+    action: drop
+  - source_labels: [__meta_kubernetes_service_name]
+    separator: ;
+    target_label: job
+    replacement: ${1}
+    action: replace
+  - separator: ;
+    target_label: endpoint
+    replacement: metrics
+    action: replace
+  - separator: ;
+    target_label: __tmp_current_shard
+    replacement: "0"
+    action: replace
+  - source_labels: [__tmp_current_shard]
+    separator: ;
+    regex: "0"
+    replacement: $1
+    action: keep
+  - source_labels: [__address__, __tmp_hash]
+    separator: ;
+    regex: (.+);
+    target_label: __tmp_hash
+    replacement: $1
+    action: replace
+  - source_labels: [__tmp_hash]
+    separator: ;
+    modulus: 1
+    target_label: __tmp_hash
+    replacement: $1
+    action: hashmod
+  - source_labels: [__tmp_hash, __tmp_disable_sharding]
+    separator: ;
+    regex: 0;|.+;.+
+    replacement: $1
+    action: keep
+  kubernetes_sd_configs:
+  - role: endpoints
+    kubeconfig_file: ""
+    follow_redirects: true
+    enable_http2: true
+    namespaces:
+      own_namespace: false
+      names:
+      - venue-booking
+
+## minikube
+
+$ minikube config view
+(empty: no minikube config overrides)
+
+$ minikube profile list --light
+┌──────────┬────────┬────────────┬──────────────┬─────────┬─────────┬───────┬────────────────┬────────────────────┐
+│ PROFILE  │ DRIVER │  RUNTIME   │      IP      │ VERSION │ STATUS  │ NODES │ ACTIVE PROFILE │ ACTIVE KUBECONTEXT │
+├──────────┼────────┼────────────┼──────────────┼─────────┼─────────┼───────┼────────────────┼────────────────────┤
+│ minikube │ docker │ containerd │ 192.168.49.2 │ v1.37.0 │ Skipped │ 1     │ *              │                    │
+└──────────┴────────┴────────────┴──────────────┴─────────┴─────────┴───────┴────────────────┴────────────────────┘
+
+$ docker inspect minikube --format "{{.HostConfig.NanoCpus}} nanocpus, {{.HostConfig.Memory}} bytes"
+6000000000 nanocpus, 10737418240 bytes  (0 means no container limit)
+Note: the node reports the host's 24 CPUs and 20 GiB below because the kubelet reads the WSL VM, not the container limit; the minikube container itself is limited to 6 CPUs and 10 GiB.
+
+## Node capacity
+
+$ kubectl get node -o jsonpath='{.items[0].status.capacity}'
+{"cpu":"24","ephemeral-storage":"1081101176832","hugepages-1Gi":"0","hugepages-2Mi":"0","memory":"20478932Ki","pods":"110"}
+$ kubectl get node -o jsonpath='{.items[0].status.allocatable}'
+{"cpu":"24","ephemeral-storage":"1081101176832","hugepages-1Gi":"0","hugepages-2Mi":"0","memory":"20478932Ki","pods":"110"}
+
+$ docker info --format "{{.NCPU}} CPUs, {{.MemTotal}} bytes"
+24 CPUs, 20970426368 bytes
+## Host (Windows)
+
+$ Get-CimInstance Win32_ComputerSystem | Select NumberOfProcessors,NumberOfLogicalProcessors,TotalPhysicalMemory
+
+
+NumberOfProcessors        : 1
+NumberOfLogicalProcessors : 24
+TotalPhysicalMemory       : 33446285312
+
+
+
+
+$ Get-CimInstance Win32_Processor | Select Name,NumberOfCores,NumberOfLogicalProcessors
+
+
+Name                      : AMD Ryzen AI 9 HX 470 w/ Radeon 890M            
+NumberOfCores             : 12
+NumberOfLogicalProcessors : 24
+
+
+
+
+$ type %USERPROFILE%\.wslconfig
+[wsl2]
+memory=20GB
+swap=8GB
+autoMemoryReclaim=gradual
