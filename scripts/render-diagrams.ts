@@ -45,8 +45,10 @@ const page = `<!doctype html>
 <pre class="mermaid"></pre>
 <script type="module">
   import mermaid from "/node_modules/mermaid/dist/mermaid.esm.min.mjs"
+  import elkLayouts from "/node_modules/@mermaid-js/layout-elk/dist/mermaid-layout-elk.esm.min.mjs"
   // Initialise before any await: with startOnLoad left on, Mermaid renders on page load
   // with its default font and then skips the diagram.
+  mermaid.registerLayoutLoaders(elkLayouts) // diagrams opt in with "config: layout: elk" front matter
   mermaid.initialize(${JSON.stringify(config)})
   window.render = async (source) => {
     await document.fonts.ready // label widths are measured with the real fonts

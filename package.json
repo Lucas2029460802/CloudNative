@@ -38,6 +38,7 @@
     "@grafana/grafana-foundation-sdk": "^0.0.22",
     "@kubernetes/client-node": "^2.0.2",
     "@lhci/cli": "^0.16.1",
+    "@mermaid-js/layout-elk": "^1.0.2",
     "@playwright/cli": "^0.1.25",
     "@playwright/test": "^1.65.1",
     "@types/k6": "^2.4.1",

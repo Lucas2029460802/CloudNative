@@ -10,6 +10,7 @@
         "@grafana/grafana-foundation-sdk": "^0.0.22",
         "@kubernetes/client-node": "^2.0.2",
         "@lhci/cli": "^0.16.1",
+        "@mermaid-js/layout-elk": "^1.0.2",
         "@playwright/cli": "^0.1.25",
         "@playwright/test": "^1.65.1",
         "@types/k6": "^2.4.1",
@@ -282,6 +283,8 @@
     "@lhci/cli": ["@lhci/cli@0.16.1", "", { "dependencies": { "@lhci/utils": "0.16.1", "chrome-launcher": "^0.13.4", "compression": "^1.8.2", "debug": "^4.4.3", "express": "^4.22.3", "inquirer": "^8.2.7", "isomorphic-fetch": "^3.0.0", "lighthouse": "13.6.0", "lighthouse-logger": "1.2.0", "open": "^8.4.2", "proxy-agent": "^8.0.2", "uuid": "^14.0.3", "yargs": "^15.4.1", "yargs-parser": "^13.1.2" }, "bin": { "lhci": "src/cli.js" } }, "sha512-Vh3z9Xkcs4ULrl62NTF9a+c9HL9teyD+dq3TueG4p4oo9ypYbPBb3Ht4YvxHzOyr31rFaiuHqdphpnVZs5SXQw=="],
 
     "@lhci/utils": ["@lhci/utils@0.16.1", "", { "dependencies": { "debug": "^4.4.3", "isomorphic-fetch": "^3.0.0", "js-yaml": "^5.5.0", "lighthouse": "13.6.0", "tree-kill": "^1.2.2" } }, "sha512-+hiBITsPkxtMnHJLuL7K6I3DPzanfsfPoBobj24ThdcB/eqgkuqjyXU6PmujObPofx1fWNxMJFq2LdHabzgDAA=="],
+
+    "@mermaid-js/layout-elk": ["@mermaid-js/layout-elk@1.0.2", "", { "dependencies": { "d3": "^7.9.0", "dagre-d3-es": "7.0.14", "dayjs": "^1.11.21", "dompurify": "^3.4.17", "elkjs": "^0.12.0", "katex": "^0.18.0" }, "peerDependencies": { "mermaid": "^12.0.0" } }, "sha512-S4mwtUWus25vTz/J0lfKMEBk34c+InNOIW2r0hTa8Texoe6+l6Tzh4paLpqAph3vorwZayd7AcWqIUMt8/+4pw=="],
 
     "@mermaid-js/parser": ["@mermaid-js/parser@2.0.1", "", { "dependencies": { "@chevrotain/types": "~13.2.0" } }, "sha512-j37dj/h6p6pots1L7pLPPNuABEEu9WP4OYg9pW1g+nYG331j0+3canE9OagtYdytYvdSAMG+2fKU5cxep6LgjA=="],
 
