@@ -121,7 +121,7 @@ export const reservationsRouter = {
     const { input, context, errors } = options
     const { db } = context
     try {
-      return await db.transaction(async (tx) => {
+      const reservation = await db.transaction(async (tx) => {
         // Serialize bookings per venue before exclusion checks can deadlock.
         const [venue] = await tx
           .select()
@@ -162,6 +162,8 @@ export const reservationsRouter = {
         const { id, name, location } = venue
         return toReservation({ ...created!, venue: { id, name, location } })
       })
+      context.metrics?.created.add(1)
+      return reservation
     } catch (error) {
       if (
         !(error instanceof Error) ||
@@ -173,6 +175,7 @@ export const reservationsRouter = {
       const conflicts = await findConflicts(db, input)
       // A cancellation freed the slot after the insert failed, so book it again (once).
       if (conflicts.length === 0 && !retried) return create(options, true)
+      context.metrics?.conflicts.add(1)
       throw errors.RESERVATION_CONFLICT({
         message: `The requested time overlaps ${conflicts.length} existing reservation(s)`,
         data: { conflicts },
@@ -183,12 +186,14 @@ export const reservationsRouter = {
   cancel: os.reservations.cancel.handler(async ({ input, context, errors }) => {
     // Logical cancellation keeps the record; only confirmed reservations change,
     // which makes cancelling an already cancelled reservation a no-op.
-    await context.db
+    const [cancelled] = await context.db
       .update(reservations)
       .set({ status: "cancelled", cancelledAt: sql`now()` })
       .where(
         and(eq(reservations.id, input.id), eq(reservations.status, "confirmed"))
       )
+      .returning({ id: reservations.id })
+    if (cancelled) context.metrics?.cancelled.add(1)
     const reservation = await findReservation(context.db, input.id)
     if (!reservation) throw errors.RESERVATION_NOT_FOUND()
     return reservation
