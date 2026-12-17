@@ -1,7 +1,9 @@
 // Renders the report diagrams (docs/report-assets/diagrams/*.mmd) to PNG files beside them.
 // Usage: bun run diagrams. Mermaid and the fonts come from node_modules, so nothing is fetched
 // from the network and the output depends only on the locked dependency versions.
-import { readdir, readFile } from "node:fs/promises"
+// bun run diagrams --check renders nothing; it fails when a diagram changed since its last render.
+import { createHash } from "node:crypto"
+import { readdir, readFile, writeFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
 
 import {
@@ -102,6 +104,41 @@ const page = `<!doctype html>
 
 const sources = (await readdir(folder)).filter((name) => name.endsWith(".mmd"))
 
+// The PNG bytes differ from machine to machine, so they cannot show whether a PNG is up to date.
+// diagrams.lock.json instead records a hash of what each one was rendered from: its source,
+// this script and the Mermaid versions.
+const lockPath = join(folder, "diagrams.lock.json")
+const version = async (name: string) =>
+  JSON.parse(
+    await readFile(join(root, "node_modules", name, "package.json"), "utf8")
+  ).version
+const renderer = [
+  await readFile(import.meta.filename, "utf8"),
+  await version("mermaid"),
+  await version("@mermaid-js/layout-elk"),
+].join("\n")
+const lock: Record<string, string> = {}
+for (const name of sources)
+  lock[name] = createHash("sha256")
+    .update(renderer)
+    .update(await readFile(join(folder, name), "utf8"))
+    .digest("hex")
+const lockText = `${JSON.stringify(lock, null, 2)}\n`
+
+if (process.argv.includes("--check")) {
+  const old = await readFile(lockPath, "utf8").catch(() => "{}")
+  if (old !== lockText) {
+    const recorded = JSON.parse(old) as Record<string, string>
+    const names = new Set([...Object.keys(lock), ...Object.keys(recorded)])
+    const stale = [...names].filter((name) => lock[name] !== recorded[name])
+    console.error(
+      `Not rendered since the last change: ${stale.join(", ")}. Run bun run diagrams.`
+    )
+    process.exit(1)
+  }
+  process.exit(0)
+}
+
 // Icon tokens in labels: ":si-<slug>:" is a simple-icons logo in its brand colour and
 // ":k8s-<name>:" is the Kubernetes icon icons/k8s/<name>.svg. Each becomes an <img> with an SVG
 // data URI, sized here so Mermaid measures the label correctly. Mermaid's own "fa:fa-<name>"
@@ -172,6 +209,7 @@ try {
     await tab.locator(".mermaid svg").screenshot({ path: output })
     console.log(`rendered ${name}`)
   }
+  await writeFile(lockPath, lockText)
 } finally {
   await browser.close()
 }
