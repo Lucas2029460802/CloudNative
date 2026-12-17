@@ -18,19 +18,12 @@ void i18n
       "zh-CN": { translation: zhCN },
     },
     supportedLngs: ["en", "zh-CN"],
-    fallbackLng: "en",
-    // A saved choice wins; otherwise the first browser language we support, mapping
-    // any Chinese locale (zh, zh-Hans, zh-TW…) to Simplified Chinese.
+    fallbackLng: "zh-CN",
+    // A saved choice wins; otherwise the app starts in Simplified Chinese.
     detection: {
-      order: ["localStorage", "navigator"],
+      order: ["localStorage"],
       lookupLocalStorage: "language",
       caches: ["localStorage"],
-      convertDetectedLanguage: (tag) =>
-        tag.toLowerCase().startsWith("zh")
-          ? "zh-CN"
-          : tag.toLowerCase().startsWith("en")
-            ? "en"
-            : tag,
     },
     interpolation: { escapeValue: false },
   })

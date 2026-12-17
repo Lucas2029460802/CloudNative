@@ -12,7 +12,7 @@ People pick a day, see when each campus venue is free, book a time slot, and get
 - Reservation list with search by name or purpose and filters by status, venue, and date
 - Add venues; disabled venues stay visible but cannot be booked
 - Utilisation reports (Reports page): confirmed reservations and booked minutes per venue over a date range. On Kubernetes each report runs as a Job, a CronJob generates scheduled ones, and a Fluent Bit DaemonSet collects container logs
-- English and Simplified Chinese, light and dark themes, works on phones
+- Simplified Chinese by default, switchable to English; light and dark themes, works on phones
 
 ## Architecture
 

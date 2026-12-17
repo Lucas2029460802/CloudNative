@@ -1,13 +1,16 @@
 import { defineConfig, devices } from "@playwright/test"
 
-import baseConfig from "./playwright.config"
+import baseConfig, { englishStorage } from "./playwright.config"
+
+const baseURL = process.env.E2E_BASE_URL ?? "http://127.0.0.1:5173"
 
 export default defineConfig({
   ...baseConfig,
   testMatch: /.*-ux\.spec\.ts/,
   use: {
     ...baseConfig.use,
-    baseURL: process.env.E2E_BASE_URL ?? "http://127.0.0.1:5173",
+    baseURL,
+    storageState: englishStorage(baseURL),
   },
   projects: [
     {
