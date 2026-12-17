@@ -243,6 +243,27 @@ jobs:
           bun run dashboard
           git diff --exit-code observability/dashboards/
 
+  # Checks of the deployment files that need no cluster.
+  infra:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - run: bun install --frozen-lockfile
+      - run: bun run check-alert-tests
+      - name: Run the alert rule unit tests
+        working-directory: observability/rules
+        run: |
+          # promtool needs the PrometheusRule .spec as a plain rules file.
+          bun -e 'import {parse} from "yaml"; import {readFileSync} from "node:fs"; console.log(JSON.stringify(parse(readFileSync("venue-booking.yaml", "utf8")).spec))' > rules.tmp.yaml
+          docker run --rm --entrypoint promtool -v "$PWD:/work" -w /work prom/prometheus:v3.16.0 test rules venue-booking.test.yaml
+
   # The report PDF tool is a uv project; lint, format, type-check and test it,
   # then print a small CJK fixture to check that a PDF comes out.
   md-to-pdf:
@@ -304,7 +325,7 @@ jobs:
   # job above succeeded. always() makes it report even when one of them failed.
   quality-gate:
     if: always()
-    needs: [lint, test, build, compose-e2e, k8s-e2e, docs, md-to-pdf, slides]
+    needs: [lint, test, build, compose-e2e, k8s-e2e, docs, infra, md-to-pdf, slides]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
