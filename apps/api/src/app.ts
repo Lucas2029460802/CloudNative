@@ -1,4 +1,6 @@
 import { hostname } from "node:os"
+import { httpInstrumentationMiddleware } from "@hono/otel"
+import type { MeterProvider } from "@opentelemetry/api"
 import { OpenAPIHandler } from "@orpc/openapi/fetch"
 import { OpenAPIReferencePlugin } from "@orpc/openapi/plugins"
 import { onError, ORPCError, ValidationError } from "@orpc/server"
@@ -7,7 +9,7 @@ import { sql } from "drizzle-orm"
 import { Hono } from "hono"
 
 import type { Database } from "./db/client"
-import { os } from "./routers/base"
+import { os, type AppContext } from "./routers/base"
 import type { ReportLauncher } from "./reports/launcher"
 import { reportsRouter } from "./routers/reports"
 import { reservationsRouter } from "./routers/reservations"
@@ -25,6 +27,8 @@ type AppOptions = {
   now?: () => Date
   logRequests?: boolean
   reportLauncher?: ReportLauncher
+  meterProvider?: MeterProvider
+  metrics?: AppContext["metrics"]
 }
 
 export function createApp({
@@ -33,6 +37,8 @@ export function createApp({
   now = () => new Date(),
   logRequests = false,
   reportLauncher,
+  meterProvider,
+  metrics,
 }: AppOptions) {
   const handler = new OpenAPIHandler(router, {
     plugins: [
@@ -48,6 +54,11 @@ export function createApp({
       }),
     ],
     clientInterceptors: [
+      ({ context, procedure, next }) => {
+        const path = procedure["~orpc"].route.path
+        if (path) context.setOperation?.(path)
+        return next()
+      },
       onError((error) => {
         // Reduce schema issues to `{ path, message }` pairs that clients can map to fields.
         if (
@@ -80,7 +91,7 @@ export function createApp({
     ],
   })
 
-  const app = new Hono()
+  const app = new Hono<{ Variables: { operation?: string } }>()
   const servedBy = hostname()
 
   app.use("/api/*", async (c, next) => {
@@ -109,10 +120,30 @@ export function createApp({
     }
   })
 
+  if (meterProvider) {
+    app.use(
+      "/api/*",
+      httpInstrumentationMiddleware({
+        meterProvider,
+        serviceName: "venue-booking-api",
+        disableTracing: true,
+        captureActiveRequests: false,
+        getRoute: (c) => c.get("operation") ?? "/unmatched",
+      })
+    )
+  }
+
   app.use("/api/*", async (c, next) => {
     const { matched, response } = await handler.handle(c.req.raw, {
       prefix: "/api",
-      context: { db, timeZone, now, reportLauncher },
+      context: {
+        db,
+        timeZone,
+        now,
+        reportLauncher,
+        metrics,
+        setOperation: (path) => c.set("operation", path),
+      },
     })
     if (matched) return c.newResponse(response.body, response)
     await next()

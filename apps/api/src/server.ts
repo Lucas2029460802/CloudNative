@@ -5,6 +5,7 @@ import { createApp } from "./app"
 import { loadConfig } from "./config"
 import { createDatabase, waitForDatabase } from "./db/client"
 import { prepareDatabase } from "./db/prepare"
+import { createBusinessMetrics, createMetrics } from "./lib/metrics"
 import { createKubernetesLauncher } from "./reports/launcher"
 
 const config = loadConfig()
@@ -17,10 +18,16 @@ await prepareDatabase(db, {
   seed: config.DB_SEED_ON_START,
 })
 
+const { exporter, meterProvider } = createMetrics()
+const metrics = createBusinessMetrics(meterProvider.getMeter("venue-booking"))
+await exporter.startServer()
+
 const app = createApp({
   db,
   timeZone: config.APP_TIME_ZONE,
   logRequests: true,
+  meterProvider,
+  metrics,
   reportLauncher:
     config.REPORT_RUNNER === "kubernetes"
       ? createKubernetesLauncher({ cronJobName: config.REPORT_CRONJOB_NAME })
@@ -35,7 +42,10 @@ const server = serve(
 function shutdown(signal: NodeJS.Signals) {
   console.log(`${signal} received, shutting down`)
   server.close(async () => {
-    await db.$client.end({ timeout: 5 })
+    await Promise.all([
+      meterProvider.shutdown(),
+      db.$client.end({ timeout: 5 }),
+    ])
     process.exit(0)
   })
 }

@@ -2,6 +2,7 @@ import { implement } from "@orpc/server"
 import { contract } from "@venue/contracts"
 
 import type { Database } from "../db/client"
+import type { createBusinessMetrics } from "../lib/metrics"
 import type { ReportLauncher } from "../reports/launcher"
 
 export type AppContext = {
@@ -10,6 +11,8 @@ export type AppContext = {
   timeZone: string
   now: () => Date
   reportLauncher?: ReportLauncher
+  metrics?: ReturnType<typeof createBusinessMetrics>
+  setOperation?: (path: string) => void
 }
 
 export const os = implement(contract).$context<AppContext>()
