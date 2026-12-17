@@ -2,9 +2,6 @@ import { check, sleep } from "k6"
 import http from "k6/http"
 import type { Options } from "k6/options"
 
-// 201 and 409 are expected answers; the repeated booking must conflict.
-http.setResponseCallback(http.expectedStatuses(200, 201, 409))
-
 export const options: Options = {
   stages: [
     { duration: "30s", target: 9 },
@@ -21,7 +18,6 @@ export const options: Options = {
 
 interface Venue {
   id: number
-  capacity: number
   openTime: string
   status: string
 }
@@ -76,10 +72,17 @@ export default function ({ runOffset, venues }: ReturnType<typeof setup>) {
 
   const created = http.post(`${baseUrl}/reservations`, body, jsonParams)
   const ok = check(created, { "booking created": (r) => r.status === 201 })
-  if (!ok) return
+  if (!ok) {
+    sleep(1)
+    return
+  }
 
   if (__ITER % 3 === 0) {
-    const repeated = http.post(`${baseUrl}/reservations`, body, jsonParams)
+    // The repeated booking must conflict, so only 409 is an expected status.
+    const repeated = http.post(`${baseUrl}/reservations`, body, {
+      ...jsonParams,
+      responseCallback: http.expectedStatuses(409),
+    })
     check(repeated, {
       "repeat conflicts": (r) =>
         r.status === 409 && r.json("code") === "RESERVATION_CONFLICT",
@@ -89,7 +92,7 @@ export default function ({ runOffset, venues }: ReturnType<typeof setup>) {
   const cancelled = http.post(
     `${baseUrl}/reservations/${created.json("id")}/cancel`,
     null,
-    params
+    { ...params, tags: { name: "POST /reservations/{id}/cancel" } }
   )
   check(cancelled, { "booking cancelled": (r) => r.status === 200 })
   sleep(1)
