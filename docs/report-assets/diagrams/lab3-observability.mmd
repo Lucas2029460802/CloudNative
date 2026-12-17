@@ -37,11 +37,12 @@ flowchart TB
   sm -.->|声明抓取目标| prom
   rule -.->|告警规则| prom
   prom ==>|PromQL 查询结果| graf
-  cm -.->|挂载| graf
+  cm -.->|sidecar 自动加载| graf
+  sm -.->|匹配 metrics :9464| apisvc
 
   %% Same palette and line styles as lab3-architecture.mmd.
   linkStyle default stroke:#64748b,stroke-width:1.5px
-  linkStyle 7,8,10 stroke:#94a3b8,stroke-width:1.5px,stroke-dasharray:5 4
+  linkStyle 7,8,10,11 stroke:#94a3b8,stroke-width:1.5px,stroke-dasharray:5 4
   linkStyle 3,4,5,6,9 stroke:#1f9aa5,stroke-width:2px
 
   classDef svc fill:#ffffff,stroke:#64748b,color:#1e293b
