@@ -1,4 +1,4 @@
-// Runs every dashboard query against Prometheus and fails on errors or empty results:
+// Runs every dashboard query against Prometheus and fails on errors, empty results or results with no finite sample:
 // `PROM_URL=http://localhost:9090 bun run check-panels` (use after load, so the API panels have data).
 import { readFileSync } from "node:fs"
 
@@ -39,12 +39,16 @@ for (const panel of dashboard.panels) {
       const body = (await response.json()) as {
         status: string
         error?: string
-        data?: { result: unknown[] }
+        data?: { result: { values: [number, string][] }[] }
       }
-      if (body.status !== "success")
+      if (!response.ok || body.status !== "success")
         failures.push(`${panel.title}: ${body.error ?? response.statusText}`)
-      else if (body.data?.result.length === 0)
-        failures.push(`${panel.title}: no data for ${query}`)
+      else if (
+        !body.data?.result.some(({ values }) =>
+          values.some(([, value]) => Number.isFinite(Number(value)))
+        )
+      )
+        failures.push(`${panel.title}: no finite sample for ${query}`)
     } catch (error) {
       failures.push(
         `${panel.title}: cannot reach ${promUrl} (${error instanceof Error ? error.message : String(error)})`
