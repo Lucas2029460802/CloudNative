@@ -484,6 +484,12 @@ kubectl -n venue-load logs -f job/venue-load
 
 The k6 summary at the end of the log gives the request count, failure rate and p95; the dashboard should show about 10 req/s per API pod, with 409 and 5xx on separate series.
 
+The test books and cancels about 13,000 reservations, which slow down the Reservations page if they stay in the database. Delete them after the experiments:
+
+```bash
+bun run load:clean
+```
+
 Once the load test has started, run every panel's query against Prometheus (when idle, panels return empty or non-finite results and `check-panels` fails):
 
 ```bash

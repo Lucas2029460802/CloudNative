@@ -500,6 +500,12 @@ kubectl -n venue-load logs -f job/venue-load
 
 日志末尾的 k6 摘要给出请求数、失败率和 p95；在 Dashboard 中应看到每个 API Pod 约 10 req/s、409 与 5xx 分开显示。
 
+压测会预订并取消约 13000 条预约，留在数据库中会让“预约记录”页面变慢。实验结束后删除它们：
+
+```bash
+bun run load:clean
+```
+
 压测开始后，对 Prometheus 运行每个面板的查询（空闲时面板结果为空或没有有限值，`check-panels` 会失败）：
 
 ```bash
