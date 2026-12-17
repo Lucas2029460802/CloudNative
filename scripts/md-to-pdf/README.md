@@ -43,4 +43,5 @@ Run these in this folder. CI runs them in the `md-to-pdf` job.
 uv run ruff check          # all rules, including import sorting
 uv run ruff format --check
 uv run mypy                # strict
+uv run pytest
 ```

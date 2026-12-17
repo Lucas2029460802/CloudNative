@@ -217,8 +217,8 @@ jobs:
           name: k8s-e2e-reports
           path: test-results/
 
-  # The report PDF tool is a uv project; lint, format and type-check it. No
-  # browser is needed for these checks.
+  # The report PDF tool is a uv project; lint, format, type-check and test it,
+  # then print a small CJK fixture to check that a PDF comes out.
   md-to-pdf:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -232,6 +232,13 @@ jobs:
       - run: uv run ruff check
       - run: uv run ruff format --check
       - run: uv run mypy
+      - run: uv run pytest
+      - run: uv run playwright install --with-deps --only-shell chromium
+      # The stylesheet, KaTeX and Prism load from CDNs, so this needs the network.
+      - name: Print a PDF
+        run: |
+          uv run md-to-pdf tests/smoke.md -o smoke.pdf
+          [ "$(head -c 4 smoke.pdf)" = "%PDF" ]
 
   # The class presentation is its own Bun project. Type-check it, build the
   # single-file HTML, and run the slide layout checker against the built deck.
