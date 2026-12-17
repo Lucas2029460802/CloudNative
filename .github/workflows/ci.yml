@@ -380,7 +380,8 @@ jobs:
   # job above succeeded. always() makes it report even when one of them failed.
   quality-gate:
     if: always()
-    needs: [lint, test, build, compose-e2e, k8s-e2e, docs, infra, md-to-pdf, slides]
+    needs:
+      [lint, test, build, compose-e2e, k8s-e2e, docs, infra, md-to-pdf, slides]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

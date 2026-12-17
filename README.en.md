@@ -435,7 +435,7 @@ kubectl apply -k deploy/k8s/monitoring
 kubectl apply -k observability
 ```
 
-`kubectl -n monitoring get pods` should show Grafana, the operator, kube-state-metrics, node-exporter and Prometheus as `Running`. The ServiceMonitor is not part of `deploy/k8s` because a cluster without the Prometheus Operator (for example the kind cluster in CI) has no CRD for it.
+`kubectl -n monitoring get pods` should show Grafana, the operator, kube-state-metrics, node-exporter and Prometheus as `Running`. The ServiceMonitor is not part of `deploy/k8s` because a cluster without the Prometheus Operator has no CRD for it.
 
 Reach Prometheus and Grafana with port-forwards (one terminal each):
 

@@ -5,7 +5,7 @@
     "apps/web/src/components/ui/**",
     "scripts/md-to-pdf/**"
   ],
-  "ignoreBinaries": ["uv"],
+  "ignoreBinaries": ["uv", "kubectl"],
   "ignoreDependencies": [
     "@playwright/cli",
     "@fontsource/noto-sans-sc",
