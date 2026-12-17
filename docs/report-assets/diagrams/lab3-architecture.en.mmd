@@ -3,39 +3,41 @@ config:
   layout: elk
 ---
 %% English copy of lab3-architecture.mmd: Lab 3 unified architecture: application, load, logging and observability planes in one view.
+%% Icons: ":k8s-<name>:" and ":si-<slug>:" tokens (credits in icons/CREDITS.md).
+%% subgraph titles: left
 flowchart TB
-  logs[("node directory<br/>/var/log/containers")]
-  browser(["Browser<br/>Windows host"])
+  logs[(":k8s-vol: node directory<br/>/var/log/containers")]
+  browser([":si-googlechrome: Browser<br/>Windows host"])
 
-  subgraph nsload["namespace venue-load"]
-    load["Job venue-load<br/>k6 load test (9 VUs)"]
+  subgraph nsload[":k8s-ns: namespace venue-load"]
+    load[":k8s-job: :si-k6: Job venue-load<br/>k6 load test (9 VUs)"]
   end
 
-  subgraph ns["namespace venue-booking"]
-    fb["DaemonSet fluent-bit<br/>one Pod per node → stdout"]
-    web["Service web (NodePort) → Deployment web ×2<br/>nginx :8080, React SPA"]
-    cfg["ConfigMap app-config<br/>Secret postgres-credentials"]
-    apisvc{{"Service api<br/>ClusterIP :3000 / metrics :9464"}}
-    api["Deployment api ×3<br/>Node.js :3000 API · :9464 /metrics<br/>OTel export · ServiceAccount api"]
-    cron["CronJob venue-report<br/>every 2 min, Forbid"]
-    rjob["Report Job (scheduled / manual)<br/>venue utilization report"]
-    pg[("StatefulSet postgres ×1 (postgres-0)<br/>Headless Service :5432<br/>PVC data-postgres-0 (1Gi, standard)")]
+  subgraph ns[":k8s-ns: namespace venue-booking"]
+    fb[":k8s-ds: :si-fluentbit: DaemonSet fluent-bit<br/>one Pod per node → stdout"]
+    web[":k8s-svc: Service web (NodePort)<br/>→ :k8s-deploy: Deployment web ×2<br/>:si-nginx: nginx :8080, :si-react: React SPA"]
+    cfg[":k8s-cm: ConfigMap app-config<br/>:k8s-secret: Secret postgres-credentials"]
+    apisvc{{":k8s-svc: Service api<br/>ClusterIP :3000 / metrics :9464"}}
+    api[":k8s-deploy: :si-nodedotjs: Deployment api ×3<br/>Node.js :3000 API · :9464 /metrics<br/>:si-opentelemetry: OTel export · :k8s-sa: ServiceAccount api"]
+    cron[":k8s-cronjob: CronJob venue-report<br/>every 2 min, Forbid"]
+    rjob[":k8s-job: Report Job (scheduled / manual)<br/>venue utilization report"]
+    pg[(":k8s-sts: :si-postgresql: StatefulSet postgres ×1 (postgres-0)<br/>:k8s-svc: Headless Service :5432<br/>:k8s-pvc: PVC data-postgres-0 (1Gi, standard)")]
   end
 
-  subgraph mon["namespace monitoring (Helm release: kps)"]
-    sm["ServiceMonitor api<br/>selects the metrics port"]
-    ksm["kube-state-metrics<br/>object state: Deploy / STS / DS / Pod / Job / CronJob"]
-    nodeexp["node-exporter<br/>node host metrics"]
-    rule["PrometheusRule venue-booking<br/>5 alert rules"]
-    prom[("Prometheus<br/>scrape 15 s, retain 24 h<br/>alerts viewed on the Alerts page (no Alertmanager)")]
-    dashcm["ConfigMap venue-booking-dashboard<br/>12 panels (generated with Foundation SDK)"]
-    graf["Grafana<br/>sidecar auto-loads the dashboard"]
+  subgraph mon[":k8s-ns: namespace monitoring (:si-helm: Helm release: kps)"]
+    sm[":k8s-crd: ServiceMonitor api<br/>selects the metrics port"]
+    ksm[":si-kubernetes: kube-state-metrics<br/>object state: Deploy / STS / DS / Pod / Job / CronJob"]
+    nodeexp[":si-prometheus: node-exporter<br/>node host metrics"]
+    rule[":k8s-crd: PrometheusRule venue-booking<br/>5 alert rules"]
+    prom[(":si-prometheus: Prometheus<br/>scrape 15 s, retain 24 h<br/>alerts viewed on the Alerts page (no Alertmanager)")]
+    dashcm[":k8s-cm: ConfigMap venue-booking-dashboard<br/>12 panels (generated with Foundation SDK)"]
+    graf[":si-grafana: Grafana<br/>sidecar auto-loads the dashboard"]
   end
 
 
-  access(["host monitoring access<br/>kubectl port-forward"])
-  subgraph node["minikube node"]
-    kubelet["kubelet / cAdvisor<br/>container CPU and memory metrics"]
+  access([":k8s-user: host monitoring access<br/>kubectl port-forward"])
+  subgraph node[":k8s-node: minikube node"]
+    kubelet[":si-kubernetes: kubelet / cAdvisor<br/>container CPU and memory metrics"]
   end
 
   logs -->|read-only hostPath| fb

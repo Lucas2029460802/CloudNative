@@ -3,39 +3,41 @@ config:
   layout: elk
 ---
 %% Lab 3 unified architecture: application, load, logging and observability planes in one view.
+%% Icons: ":k8s-<name>:" and ":si-<slug>:" tokens (credits in icons/CREDITS.md).
+%% subgraph titles: left
 flowchart TB
-  logs[("节点目录<br/>/var/log/containers")]
-  browser(["用户浏览器<br/>Windows 宿主机"])
+  logs[(":k8s-vol: 节点目录<br/>/var/log/containers")]
+  browser([":si-googlechrome: 用户浏览器<br/>Windows 宿主机"])
 
-  subgraph nsload["命名空间 venue-load"]
-    load["Job venue-load<br/>k6 压测（9 个 VU）"]
+  subgraph nsload[":k8s-ns: 命名空间 venue-load"]
+    load[":k8s-job: :si-k6: Job venue-load<br/>k6 压测（9 个 VU）"]
   end
 
-  subgraph ns["命名空间 venue-booking"]
-    fb["DaemonSet fluent-bit<br/>每节点 1 Pod → stdout"]
-    web["Service web (NodePort) → Deployment web ×2<br/>nginx :8080，React SPA"]
-    cfg["ConfigMap app-config<br/>Secret postgres-credentials"]
-    apisvc{{"Service api<br/>ClusterIP :3000 / metrics :9464"}}
-    api["Deployment api ×3<br/>Node.js :3000 业务接口 · :9464 /metrics<br/>OTel 导出 · ServiceAccount api"]
-    cron["CronJob venue-report<br/>每 2 分钟，Forbid"]
-    rjob["报告任务 Job（定时 / 手动）<br/>场地利用率报告"]
-    pg[("StatefulSet postgres ×1（postgres-0）<br/>Headless Service :5432<br/>PVC data-postgres-0（1Gi, standard）")]
+  subgraph ns[":k8s-ns: 命名空间 venue-booking"]
+    fb[":k8s-ds: :si-fluentbit: DaemonSet fluent-bit<br/>每节点 1 Pod → stdout"]
+    web[":k8s-svc: Service web (NodePort)<br/>→ :k8s-deploy: Deployment web ×2<br/>:si-nginx: nginx :8080，:si-react: React SPA"]
+    cfg[":k8s-cm: ConfigMap app-config<br/>:k8s-secret: Secret postgres-credentials"]
+    apisvc{{":k8s-svc: Service api<br/>ClusterIP :3000 / metrics :9464"}}
+    api[":k8s-deploy: :si-nodedotjs: Deployment api ×3<br/>Node.js :3000 业务接口 · :9464 /metrics<br/>:si-opentelemetry: OTel 导出 · :k8s-sa: ServiceAccount api"]
+    cron[":k8s-cronjob: CronJob venue-report<br/>每 2 分钟，Forbid"]
+    rjob[":k8s-job: 报告任务 Job（定时 / 手动）<br/>场地利用率报告"]
+    pg[(":k8s-sts: :si-postgresql: StatefulSet postgres ×1（postgres-0）<br/>:k8s-svc: Headless Service :5432<br/>:k8s-pvc: PVC data-postgres-0（1Gi, standard）")]
   end
 
-  subgraph mon["命名空间 monitoring（Helm release: kps）"]
-    sm["ServiceMonitor api<br/>选择 metrics 端口"]
-    ksm["kube-state-metrics<br/>对象状态：Deploy / STS / DS / Pod / Job / CronJob"]
-    nodeexp["node-exporter<br/>节点主机指标"]
-    rule["PrometheusRule venue-booking<br/>5 条告警规则"]
-    prom[("Prometheus<br/>抓取 15 s，保留 24 h<br/>Alerts 页查看告警（未启用 Alertmanager）")]
-    dashcm["ConfigMap venue-booking-dashboard<br/>12 面板（Foundation SDK 生成）"]
-    graf["Grafana<br/>sidecar 自动加载 Dashboard"]
+  subgraph mon[":k8s-ns: 命名空间 monitoring（:si-helm: Helm release: kps）"]
+    sm[":k8s-crd: ServiceMonitor api<br/>选择 metrics 端口"]
+    ksm[":si-kubernetes: kube-state-metrics<br/>对象状态：Deploy / STS / DS / Pod / Job / CronJob"]
+    nodeexp[":si-prometheus: node-exporter<br/>节点主机指标"]
+    rule[":k8s-crd: PrometheusRule venue-booking<br/>5 条告警规则"]
+    prom[(":si-prometheus: Prometheus<br/>抓取 15 s，保留 24 h<br/>Alerts 页查看告警（未启用 Alertmanager）")]
+    dashcm[":k8s-cm: ConfigMap venue-booking-dashboard<br/>12 面板（Foundation SDK 生成）"]
+    graf[":si-grafana: Grafana<br/>sidecar 自动加载 Dashboard"]
   end
 
 
-  access(["宿主机监控访问<br/>kubectl port-forward"])
-  subgraph node["minikube 节点"]
-    kubelet["kubelet / cAdvisor<br/>容器 CPU、内存指标"]
+  access([":k8s-user: 宿主机监控访问<br/>kubectl port-forward"])
+  subgraph node[":k8s-node: minikube 节点"]
+    kubelet[":si-kubernetes: kubelet / cAdvisor<br/>容器 CPU、内存指标"]
   end
 
   logs -->|只读 hostPath| fb
