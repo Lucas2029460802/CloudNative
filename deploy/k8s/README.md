@@ -45,8 +45,8 @@ If you know Docker Compose: each `*.yaml` file below roughly matches one service
 
 ```bash
 # 1. Build both images and load them into the cluster (no registry).
-IMAGE_TAG=2.0.0 docker compose build api frontend
-minikube image load venue-booking/api:2.0.0 venue-booking/frontend:2.0.0
+IMAGE_TAG=3.0.1 docker compose build api frontend
+minikube image load venue-booking/api:3.0.1 venue-booking/frontend:3.0.1
 
 # 2. Create the database credentials (gitignored); change the password.
 cp deploy/k8s/secret.env.example deploy/k8s/secret.env
@@ -106,6 +106,19 @@ kubectl -n venue-booking auth can-i delete pods --as=system:serviceaccount:venue
   Secret gets a new hash in its name, which restarts the pods that use it.
 - Database password: PostgreSQL reads `POSTGRES_PASSWORD` only when it creates an empty data directory.
   Change it later with `ALTER ROLE`, or delete the PVC, which also deletes the data.
+
+## Monitoring
+
+Lab 3 monitoring is not part of `kubectl apply -k deploy/k8s`: it needs the Prometheus Operator CRDs, which the
+kind cluster in CI does not have. kube-prometheus-stack (Prometheus, Grafana, kube-state-metrics, release `kps`)
+is installed with Helm into the `monitoring` namespace, then two Kustomize targets are applied after it:
+
+- `kubectl apply -k deploy/k8s/monitoring`: the ServiceMonitor that makes Prometheus scrape the `api` pods' `metrics` port.
+- `kubectl apply -k observability`: the `venue-booking` alert rules (PrometheusRule) and the Grafana dashboard ConfigMap.
+
+Reach the UIs with `kubectl -n monitoring port-forward svc/kps-kube-prometheus-stack-prometheus 9090:9090` and
+`kubectl -n monitoring port-forward svc/kps-grafana 3000:80`. The install command, the Grafana password lookup, the
+load test and the fault experiments are in the "Lab 3 checks" section of the [main README](../../README.en.md).
 
 ## Tear down
 
