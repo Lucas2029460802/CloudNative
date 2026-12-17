@@ -218,8 +218,13 @@ jobs:
       # Job really ran. Scheduled Jobs from the CronJob have no report-id label.
       - name: Check that the report ran as a Job
         run: kubectl -n venue-booking wait job -l venue-booking/report-id --for=condition=Complete --timeout=2m
+      # The tests make too little traffic for the error ratio panels, which
+      # need over 1 req/s, so run the k6 load test for about a minute first.
       - name: Check the dashboard queries
-        run: bun run check-panels
+        run: |
+          docker run --rm --network host -v "$PWD/scripts:/scripts:ro" -e BASE_URL=http://localhost:8080/api \
+            grafana/k6:2.4.0 run --stage 10s:9 --stage 50s:9 --stage 10s:0 /scripts/load-test.ts
+          bun run check-panels
       - name: Show cluster state
         if: failure()
         run: |
