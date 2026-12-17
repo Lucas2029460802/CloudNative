@@ -383,8 +383,8 @@ const dashboard = new DashboardBuilder("Venue Booking")
       min: 0,
       series: [
         {
-          expr: `sum by(pod)(kube_pod_container_status_restarts_total{${N}})`,
-          legend: "{{pod}}",
+          expr: `sum by(container)(kube_pod_container_status_restarts_total{${N}})`,
+          legend: "{{container}}",
         },
       ],
       legend: { placement: LegendPlacement.Right, calcs: ["lastNotNull"] },
@@ -424,7 +424,7 @@ const dashboard = new DashboardBuilder("Venue Booking")
   .withPanel(
     timeseries({
       title: "CronJob age (every 2 min)",
-      unit: "s",
+      unit: "suffix: s",
       w: 12,
       h: 8,
       decimals: 0,

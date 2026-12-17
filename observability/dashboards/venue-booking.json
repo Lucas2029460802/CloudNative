@@ -1057,8 +1057,8 @@
       },
       "targets": [
         {
-          "expr": "sum by(pod)(kube_pod_container_status_restarts_total{namespace=\"venue-booking\"})",
-          "legendFormat": "{{pod}}"
+          "expr": "sum by(container)(kube_pod_container_status_restarts_total{namespace=\"venue-booking\"})",
+          "legendFormat": "{{container}}"
         }
       ]
     },
@@ -1211,7 +1211,7 @@
             "showPoints": "never",
             "spanNulls": false
           },
-          "unit": "s",
+          "unit": "suffix: s",
           "color": {
             "mode": "palette-classic-by-name"
           },
