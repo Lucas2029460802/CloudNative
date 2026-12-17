@@ -175,7 +175,7 @@ The API also reads these optional report variables, which are not in `.env`. Com
 
 Both Dockerfiles use the repository root as build context and a root `.dockerignore` that excludes `node_modules`, build output, `.env` files, Git data, tests, and docs.
 
-- `deploy/api/Dockerfile`: stage one (`oven/bun:1.4.5-alpine`) installs only the API's workspace dependencies from the lockfile and bundles the API and the report worker with `bun build` into `dist/server.js` and `dist/report.js`. The runtime stage (`node:26.13.1-alpine3.24`) contains just those bundles and the SQL migrations: no source code, `node_modules`, or build tools. It runs as the unprivileged `node` user, listens on port 3000 and serves metrics on port 9464 at `/metrics`.
+- `deploy/api/Dockerfile`: stage one (`oven/bun:1.4.5-alpine`) installs only the API's workspace dependencies from the lockfile and bundles the API and the report worker with `bun build` into `dist/server.js` and `dist/report.js`. The runtime stage (`node:26.15.0-alpine3.24`) contains just those bundles and the SQL migrations: no source code, `node_modules`, or build tools. It runs as the unprivileged `node` user, listens on port 3000 and serves metrics on port 9464 at `/metrics`.
 - `deploy/web/Dockerfile`: stage one builds the React app with Vite. The runtime stage (`nginxinc/nginx-unprivileged:1.31.7-alpine3.24`) serves the static files as uid 101 on port 8080, proxies `/api/` to `API_UPSTREAM` (default `http://api:3000`), and falls back to `index.html` for client-side routes. The proxy resolves the API host per request, so a recreated API container is found again.
 
 To build an image on its own:
@@ -193,8 +193,8 @@ docker build -f deploy/web/Dockerfile -t venue-booking/frontend:1.0.0 .
 Prerequisites: minikube v1.39 (`minikube start`; verified on Kubernetes v1.37), kubectl, Docker, and `.env` in the repository root (Compose needs it to build the images). Run the commands in Git Bash or WSL.
 
 ```bash
-IMAGE_TAG=3.1.0 docker compose build api frontend
-minikube image load venue-booking/api:3.1.0 venue-booking/frontend:3.1.0
+IMAGE_TAG=3.2.0 docker compose build api frontend
+minikube image load venue-booking/api:3.2.0 venue-booking/frontend:3.2.0
 cp deploy/k8s/secret.env.example deploy/k8s/secret.env
 kubectl apply -k deploy/k8s
 minikube service web -n venue-booking --url
@@ -424,13 +424,13 @@ The deployment, verification steps, and screenshot evidence are in [docs/lab-2-r
 
 ## Lab 3 checks
 
-Lab 3 adds monitoring to the Kubernetes deployment: the API exports Prometheus metrics, kube-prometheus-stack collects, alerts and displays them, and both the Grafana dashboard and the k6 load test are kept as code. Results, screenshots and analysis are in [docs/lab3-report.md](docs/lab3-report.md); the lab specification is [docs/lab-3.md](docs/lab-3.md). The commands below run on a minikube cluster that already has the Lab 2 system deployed (API image `3.1.0`).
+Lab 3 adds monitoring to the Kubernetes deployment: the API exports Prometheus metrics, kube-prometheus-stack collects, alerts and displays them, and both the Grafana dashboard and the k6 load test are kept as code. Results, screenshots and analysis are in [docs/lab3-report.md](docs/lab3-report.md); the lab specification is [docs/lab-3.md](docs/lab-3.md). The commands below run on a minikube cluster that already has the Lab 2 system deployed (API image `3.2.0`).
 
 Install kube-prometheus-stack (Helm 3.8 or newer; the command is also at the top of `observability/kube-prometheus-stack/values.yaml`), then apply the ServiceMonitor, the alert rules and the dashboard:
 
 ```bash
 helm upgrade --install kps oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack \
-  --version 93.4.0 -n monitoring --create-namespace -f observability/kube-prometheus-stack/values.yaml
+  --version 94.7.1 -n monitoring --create-namespace -f observability/kube-prometheus-stack/values.yaml
 kubectl apply -k deploy/k8s/monitoring
 kubectl apply -k observability
 ```

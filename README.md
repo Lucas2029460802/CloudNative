@@ -191,7 +191,7 @@ API 还读取以下报表变量，均为可选，不在 `.env` 中。Compose 不
 
 两个 Dockerfile 都以仓库根目录为构建上下文，并共用根目录的 `.dockerignore`，排除 `node_modules`、构建产物、`.env` 文件、Git 数据、测试和文档。
 
-- `deploy/api/Dockerfile`：第一阶段（`oven/bun:1.4.5-alpine`）按锁文件只安装 API 所需的依赖，并用 `bun build` 把 API 和报表 Worker 分别打包成 `dist/server.js` 与 `dist/report.js`。运行阶段（`node:26.13.1-alpine3.24`）只包含这两个文件和 SQL 迁移，没有源码、`node_modules` 或构建工具；以非 root 的 `node` 用户运行，监听 3000 端口，指标在 9464 端口的 `/metrics`。
+- `deploy/api/Dockerfile`：第一阶段（`oven/bun:1.4.5-alpine`）按锁文件只安装 API 所需的依赖，并用 `bun build` 把 API 和报表 Worker 分别打包成 `dist/server.js` 与 `dist/report.js`。运行阶段（`node:26.15.0-alpine3.24`）只包含这两个文件和 SQL 迁移，没有源码、`node_modules` 或构建工具；以非 root 的 `node` 用户运行，监听 3000 端口，指标在 9464 端口的 `/metrics`。
 - `deploy/web/Dockerfile`：第一阶段用 Vite 构建 React 应用。运行阶段（`nginxinc/nginx-unprivileged:1.31.7-alpine3.24`）以 uid 101 在 8080 端口提供静态文件，把 `/api/` 转发到 `API_UPSTREAM`（默认 `http://api:3000`），并把前端路由回退到 `index.html`。代理在每次请求时解析 API 主机名，因此 API 容器重建后仍能连上。
 
 单独构建镜像：
@@ -209,8 +209,8 @@ docker build -f deploy/web/Dockerfile -t venue-booking/frontend:1.0.0 .
 前置条件：minikube v1.39（`minikube start`，已在 Kubernetes v1.37 上验证）、kubectl、Docker，以及根目录的 `.env`（Compose 构建镜像时需要）。命令在 Git Bash 或 WSL 中执行。
 
 ```bash
-IMAGE_TAG=3.1.0 docker compose build api frontend
-minikube image load venue-booking/api:3.1.0 venue-booking/frontend:3.1.0
+IMAGE_TAG=3.2.0 docker compose build api frontend
+minikube image load venue-booking/api:3.2.0 venue-booking/frontend:3.2.0
 cp deploy/k8s/secret.env.example deploy/k8s/secret.env
 kubectl apply -k deploy/k8s
 minikube service web -n venue-booking --url
@@ -440,13 +440,13 @@ docker volume ls
 
 ## 实验三验收
 
-实验三为 Kubernetes 上的系统加装监控：API 导出 Prometheus 指标，kube-prometheus-stack 负责采集、告警和展示，Grafana Dashboard 和 k6 压测都以代码保存。实验结果、截图和分析见 [docs/lab3-report.md](docs/lab3-report.md)，实验要求见 [docs/lab-3.md](docs/lab-3.md)。以下命令在已部署实验二系统（API 镜像 `3.1.0`）的 minikube 上执行。
+实验三为 Kubernetes 上的系统加装监控：API 导出 Prometheus 指标，kube-prometheus-stack 负责采集、告警和展示，Grafana Dashboard 和 k6 压测都以代码保存。实验结果、截图和分析见 [docs/lab3-report.md](docs/lab3-report.md)，实验要求见 [docs/lab-3.md](docs/lab-3.md)。以下命令在已部署实验二系统（API 镜像 `3.2.0`）的 minikube 上执行。
 
 安装 kube-prometheus-stack（Helm 3.8 及以上，命令也写在 `observability/kube-prometheus-stack/values.yaml` 的开头），再应用 ServiceMonitor、告警规则和 Dashboard：
 
 ```bash
 helm upgrade --install kps oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack \
-  --version 93.4.0 -n monitoring --create-namespace -f observability/kube-prometheus-stack/values.yaml
+  --version 94.7.1 -n monitoring --create-namespace -f observability/kube-prometheus-stack/values.yaml
 kubectl apply -k deploy/k8s/monitoring
 kubectl apply -k observability
 ```

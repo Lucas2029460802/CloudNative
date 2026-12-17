@@ -45,8 +45,8 @@ If you know Docker Compose: each `*.yaml` file below roughly matches one service
 
 ```bash
 # 1. Build both images and load them into the cluster (no registry).
-IMAGE_TAG=3.1.0 docker compose build api frontend
-minikube image load venue-booking/api:3.1.0 venue-booking/frontend:3.1.0
+IMAGE_TAG=3.2.0 docker compose build api frontend
+minikube image load venue-booking/api:3.2.0 venue-booking/frontend:3.2.0
 
 # 2. Create the database credentials (gitignored); change the password.
 cp deploy/k8s/secret.env.example deploy/k8s/secret.env
