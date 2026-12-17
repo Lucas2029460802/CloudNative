@@ -30,5 +30,6 @@ COPY --from=build /app/apps/api/drizzle ./drizzle
 # Database settings (DATABASE_URL etc.) come from the environment at run time.
 # The official Node.js image provides the unprivileged "node" user.
 USER node
-EXPOSE 3000
+# 3000: HTTP API; 9464: Prometheus metrics (/metrics).
+EXPOSE 3000 9464
 CMD ["node", "dist/server.js"]
