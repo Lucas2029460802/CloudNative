@@ -121,7 +121,7 @@ tests:
       - series: http_server_request_duration_count{namespace="venue-booking",service="api",http_response_status_code="500"}
         values: "0 0 0 0 0 1 1 1 1 1 1 1 1"
       - series: http_server_request_duration_count{namespace="venue-booking",service="api",http_response_status_code="201"}
-        values: "0 0 0 0 0 0 0 0 0 0 0 0 0"
+        values: "0 0 0 0 0 1 1 1 1 1 1 1 1"
 
     alert_rule_test:
       - eval_time: 90s
