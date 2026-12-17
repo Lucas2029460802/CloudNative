@@ -1,5 +1,7 @@
 # Venue Booking System
 
+[![coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Lucas2029460802/CloudNative/badges/coverage.json)](https://github.com/Lucas2029460802/CloudNative/actions/workflows/ci.yml?query=branch%3Amain)
+
 [English](README.en.md) | [简体中文](README.md)
 
 A full-stack venue booking system developed for _CS30074 Cloud-Native Software Technology, Labs 1 to 3_, at Fudan University.

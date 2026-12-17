@@ -1,5 +1,7 @@
 # 场地预约系统
 
+[![coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Lucas2029460802/CloudNative/badges/coverage.json)](https://github.com/Lucas2029460802/CloudNative/actions/workflows/ci.yml?query=branch%3Amain)
+
 [English](README.en.md) | [简体中文](README.md)
 
 复旦大学《CS30074 云原生软件技术》实验一至实验三的全栈场地预约系统。
