@@ -217,6 +217,39 @@ jobs:
           name: k8s-e2e-reports
           path: test-results/
 
+  # The diagram PNGs and the Grafana dashboard JSON are generated from sources
+  # in the repository; check that they are current. Also check the relative
+  # links and #fragments in the Markdown.
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Offline, so the result does not depend on other websites. Slidev's
+      # slides.md is skipped: the src of its <Shot> components is not a link.
+      - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: >-
+            --offline --include-fragments --no-progress
+            --exclude-path node_modules --exclude-path docs/presentation/slides.md
+            './**/*.md'
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - run: bun install --frozen-lockfile
+      - run: bun run diagrams --check
+      - run: bunx playwright install --with-deps chromium
+      # Fails on a Mermaid syntax error. The new PNGs are not compared with the
+      # committed ones, whose bytes come from another machine.
+      - run: bun run diagrams
+      - name: Check that the dashboard JSON matches its generator
+        run: |
+          bun run dashboard
+          git diff --exit-code observability/dashboards/
+
   # The report PDF tool is a uv project; lint, format, type-check and test it,
   # then print a small CJK fixture to check that a PDF comes out.
   md-to-pdf:
@@ -278,7 +311,7 @@ jobs:
   # job above succeeded. always() makes it report even when one of them failed.
   quality-gate:
     if: always()
-    needs: [lint, test, build, compose-e2e, k8s-e2e, md-to-pdf, slides]
+    needs: [lint, test, build, compose-e2e, k8s-e2e, docs, md-to-pdf, slides]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
