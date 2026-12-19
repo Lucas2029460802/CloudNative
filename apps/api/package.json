@@ -24,7 +24,7 @@
     "@venue/contracts": "workspace:*",
     "date-fns": "^4.4.0",
     "drizzle-orm": "^0.45.4",
-    "hono": "^5.0.1",
+    "hono": "^5.0.2",
     "p-retry": "^9.0.0",
     "postgres": "^4.3.0",
     "zod": "^4.6.7"
