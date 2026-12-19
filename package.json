@@ -47,7 +47,7 @@
     "@playwright/cli": "^0.1.25",
     "@playwright/test": "^1.65.2",
     "@types/k6": "^2.4.1",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "fast-check": "^4.11.0",
     "knip": "^6.55.0",
